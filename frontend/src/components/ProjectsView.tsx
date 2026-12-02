@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FolderKanban, CheckCircle2, Lock, Calendar, DollarSign, MapPin, 
   ChevronDown, ChevronRight, Layers, FileCheck2, Sparkles, Check,
@@ -12,12 +12,20 @@ interface ProjectsViewProps {
   projects: Project[];
   onRefresh: () => void;
   selectedProjectId?: string | null;
+  initialSubTab?: 'edt' | 'gantt' | 'scurve' | 'contract';
+  navTrigger?: number;
+  onSubTabChange?: (tab: 'edt' | 'gantt' | 'scurve' | 'contract') => void;
+  onProjectFocus?: (projectId: string | null) => void;
 }
 
 export const ProjectsView: React.FC<ProjectsViewProps> = ({
   projects,
   onRefresh,
   selectedProjectId,
+  initialSubTab,
+  navTrigger,
+  onSubTabChange,
+  onProjectFocus,
 }) => {
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(selectedProjectId || (projects[0]?.id || null));
   const [freezing, setFreezing] = useState<string | null>(null);
@@ -59,10 +67,26 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
   const setProjectTab = (projectId: string, tab: 'edt' | 'gantt' | 'scurve' | 'contract') => {
     setActiveProjectTabs((prev) => ({ ...prev, [projectId]: tab }));
+    onSubTabChange?.(tab);
     if (tab === 'scurve') {
       loadSCurve(projectId);
     }
   };
+
+  useEffect(() => {
+    const targetId = selectedProjectId || expandedProjectId || projects[0]?.id || null;
+    if (selectedProjectId) {
+      setExpandedProjectId(selectedProjectId);
+    } else if (!expandedProjectId && projects[0]?.id) {
+      setExpandedProjectId(projects[0].id);
+    }
+    if (targetId && initialSubTab) {
+      setActiveProjectTabs((prev) => ({ ...prev, [targetId]: initialSubTab }));
+      if (initialSubTab === 'scurve') {
+        loadSCurve(targetId);
+      }
+    }
+  }, [selectedProjectId, initialSubTab, navTrigger, projects.length]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -229,7 +253,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             >
               {/* Encabezado del Proyecto */}
               <div
-                onClick={() => setExpandedProjectId(isExpanded ? null : proj.id)}
+                onClick={() => {
+                  const nextId = isExpanded ? null : proj.id;
+                  setExpandedProjectId(nextId);
+                  onProjectFocus?.(nextId);
+                }}
                 className="p-4 sm:p-5 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/50 transition-colors"
               >
                 <div className="flex items-start space-x-3 sm:space-x-4">

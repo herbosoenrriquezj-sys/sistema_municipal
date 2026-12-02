@@ -1,0 +1,16 @@
+.git
+.gitignore
+backend/.venv
+.venv
+venv
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+frontend/dist
+*.db
+*.sqlite
+*.sqlite3
+*.docx
+*.pptx
+.env
+backend/.env

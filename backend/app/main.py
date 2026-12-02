@@ -1,11 +1,59 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from pathlib import Path
+import sys
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, SessionLocal
 import app.models  # Carga todos los modelos para SQLAlchemy
+from app.models.tenant import Tenant
 
-# Crear tablas en SQLite o PostgreSQL automáticamente si no existen
-Base.metadata.create_all(bind=engine)
+
+def ensure_seeded() -> None:
+    """Si la base de datos está vacía (ej. primer despliegue en la nube), inserta datos semilla."""
+    db = SessionLocal()
+    try:
+        has_tenant = db.query(Tenant.id).first() is not None
+    finally:
+        db.close()
+
+    if has_tenant:
+        return
+
+    backend_dir = str(Path(__file__).resolve().parents[1])
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+    from seed_data import seed
+
+    seed()
+
+
+def resolve_frontend_dist() -> Path | None:
+    """Localiza la carpeta compilada del frontend React (dist) si existe."""
+    candidates = []
+    if settings.FRONTEND_DIST_DIR:
+        candidates.append(Path(settings.FRONTEND_DIST_DIR))
+
+    # 1) backend/app/main.py -> parents[2] es la raíz del repo -> frontend/dist
+    candidates.append(Path(__file__).resolve().parents[2] / "frontend" / "dist")
+    # 2) Contenedor Docker -> parents[1] es /app -> /app/frontend_dist
+    candidates.append(Path(__file__).resolve().parents[1] / "frontend_dist")
+
+    for path in candidates:
+        if path.is_dir() and (path / "index.html").is_file():
+            return path.resolve()
+    return None
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    if settings.AUTO_SEED:
+        ensure_seeded()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -14,16 +62,20 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
+    lifespan=lifespan,
 )
 
 # Configurar CORS para permitir comunicación con el Frontend React
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+cors_kwargs = {
+    "allow_origins": settings.BACKEND_CORS_ORIGINS,
+    "allow_credentials": True,
+    "allow_methods": ["*"],
+    "allow_headers": ["*"],
+}
+if settings.CORS_ALLOW_ALL:
+    cors_kwargs["allow_origin_regex"] = r"https?://.*"
+
+app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Incluir Rutas de la API
 from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency
@@ -35,11 +87,38 @@ app.include_router(tracking.router, prefix=settings.API_V1_STR)
 app.include_router(dashboard.router, prefix=settings.API_V1_STR)
 app.include_router(transparency.router, prefix=settings.API_V1_STR)
 
-@app.get("/")
-def root():
-    return {
-        "sistema": settings.PROJECT_NAME,
-        "status": "online",
-        "docs": f"{settings.API_V1_STR}/docs"
-    }
 
+@app.get("/health", include_in_schema=False)
+def health_check():
+    return {"status": "ok", "sistema": settings.PROJECT_NAME}
+
+
+FRONTEND_DIST = resolve_frontend_dist()
+
+if FRONTEND_DIST is not None:
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    def serve_spa_root():
+        return FileResponse(str(FRONTEND_DIST / "index.html"))
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_fallback(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="Endpoint no encontrado")
+
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        if candidate.is_relative_to(FRONTEND_DIST) and candidate.is_file():
+            return FileResponse(str(candidate))
+
+        return FileResponse(str(FRONTEND_DIST / "index.html"))
+else:
+    @app.get("/")
+    def root():
+        return {
+            "sistema": settings.PROJECT_NAME,
+            "status": "online",
+            "docs": f"{settings.API_V1_STR}/docs",
+        }

@@ -10,17 +10,34 @@ interface FieldReportingViewProps {
   projects: Project[];
   currentRole: string;
   onRefresh: () => void;
+  initialSubTab?: 'submit' | 'review';
+  navTrigger?: number;
+  onSubTabChange?: (tab: 'submit' | 'review') => void;
 }
 
 export const FieldReportingView: React.FC<FieldReportingViewProps> = ({
   projects,
   currentRole,
   onRefresh,
+  initialSubTab,
+  navTrigger,
+  onSubTabChange,
 }) => {
   const isSupervisorRole = currentRole === 'supervisor_fiscal' || currentRole === 'alcalde' || currentRole === 'director_area';
   const [activeSubTab, setActiveSubTab] = useState<'submit' | 'review'>(
-    currentRole === 'supervisor_fiscal' ? 'review' : 'submit'
+    initialSubTab || (currentRole === 'supervisor_fiscal' ? 'review' : 'submit')
   );
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveSubTab(initialSubTab);
+    }
+  }, [initialSubTab, navTrigger]);
+
+  const handleSubTabChange = (tab: 'submit' | 'review') => {
+    setActiveSubTab(tab);
+    onSubTabChange?.(tab);
+  };
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || '');
   const [selectedActivityId, setSelectedActivityId] = useState<string>('');
@@ -137,7 +154,7 @@ export const FieldReportingView: React.FC<FieldReportingViewProps> = ({
         {/* Pestañas de Modo */}
         <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700 self-start md:self-auto text-xs font-bold">
           <button
-            onClick={() => setActiveSubTab('submit')}
+            onClick={() => handleSubTabChange('submit')}
             className={`px-3.5 py-1.5 rounded-md transition-all ${
               activeSubTab === 'submit' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-300 hover:text-white'
             }`}
@@ -146,7 +163,7 @@ export const FieldReportingView: React.FC<FieldReportingViewProps> = ({
           </button>
           <button
             onClick={() => {
-              setActiveSubTab('review');
+              handleSubTabChange('review');
               loadPending();
             }}
             className={`px-3.5 py-1.5 rounded-md transition-all flex items-center space-x-1.5 ${

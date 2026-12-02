@@ -8,18 +8,43 @@ import { strategicService } from '../services/api';
 
 interface StrategicViewProps {
   onSelectProject?: (projectId: string) => void;
+  initialMainTab?: 'formas' | 'tree' | 'formulas';
+  initialForma?: 'forma1' | 'forma2' | 'forma3';
+  navTrigger?: number;
+  onSubTabChange?: (subTab: string) => void;
 }
 
-export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject }) => {
+export const StrategicView: React.FC<StrategicViewProps> = ({
+  onSelectProject,
+  initialMainTab,
+  initialForma,
+  navTrigger,
+  onSubTabChange,
+}) => {
   const [treeData, setTreeData] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showNewIndicatorModal, setShowNewIndicatorModal] = useState<boolean>(false);
 
   // Pestaña principal: 'tree' | 'formas' | 'formulas'
-  const [activeMainTab, setActiveMainTab] = useState<'formas' | 'tree' | 'formulas'>('formas');
+  const [activeMainTab, setActiveMainTab] = useState<'formas' | 'tree' | 'formulas'>(initialMainTab || 'formas');
   
   // Subpestaña para las planillas oficiales: 'forma1' | 'forma2' | 'forma3'
-  const [selectedForma, setSelectedForma] = useState<'forma1' | 'forma2' | 'forma3'>('forma1');
+  const [selectedForma, setSelectedForma] = useState<'forma1' | 'forma2' | 'forma3'>(initialForma || 'forma1');
+
+  useEffect(() => {
+    if (initialMainTab) setActiveMainTab(initialMainTab);
+    if (initialForma) setSelectedForma(initialForma);
+  }, [initialMainTab, initialForma, navTrigger]);
+
+  const handleMainTabChange = (tab: 'formas' | 'tree' | 'formulas') => {
+    setActiveMainTab(tab);
+    onSubTabChange?.(tab === 'formas' ? `formas:${selectedForma}` : tab);
+  };
+
+  const handleFormaChange = (forma: 'forma1' | 'forma2' | 'forma3') => {
+    setSelectedForma(forma);
+    onSubTabChange?.(`formas:${forma}`);
+  };
 
   // Formulario nuevo indicador
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<string>('');
@@ -140,7 +165,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
         <div className="flex space-x-1.5 bg-slate-100 p-1 rounded-lg text-xs font-bold">
           <button
-            onClick={() => setActiveMainTab('formas')}
+            onClick={() => handleMainTabChange('formas')}
             className={`px-3.5 py-1.5 rounded-md transition-all flex items-center space-x-1.5 ${
               activeMainTab === 'formas'
                 ? 'bg-white text-slate-900 shadow-xs'
@@ -152,7 +177,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
           </button>
 
           <button
-            onClick={() => setActiveMainTab('tree')}
+            onClick={() => handleMainTabChange('tree')}
             className={`px-3.5 py-1.5 rounded-md transition-all flex items-center space-x-1.5 ${
               activeMainTab === 'tree'
                 ? 'bg-white text-slate-900 shadow-xs'
@@ -164,7 +189,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
           </button>
 
           <button
-            onClick={() => setActiveMainTab('formulas')}
+            onClick={() => handleMainTabChange('formulas')}
             className={`px-3.5 py-1.5 rounded-md transition-all flex items-center space-x-1.5 ${
               activeMainTab === 'formulas'
                 ? 'bg-white text-slate-900 shadow-xs'
@@ -190,7 +215,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
               <span className="text-xs font-bold text-slate-700">Seleccionar Formato Oficial:</span>
               <div className="flex space-x-1">
                 <button
-                  onClick={() => setSelectedForma('forma1')}
+                  onClick={() => handleFormaChange('forma1')}
                   className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${
                     selectedForma === 'forma1'
                       ? 'bg-sky-800 text-white shadow-xs'
@@ -200,7 +225,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
                   FORMA 1: Propósitos y Objetivos Inmediatos
                 </button>
                 <button
-                  onClick={() => setSelectedForma('forma2')}
+                  onClick={() => handleFormaChange('forma2')}
                   className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${
                     selectedForma === 'forma2'
                       ? 'bg-sky-800 text-white shadow-xs'
@@ -210,7 +235,7 @@ export const StrategicView: React.FC<StrategicViewProps> = ({ onSelectProject })
                   FORMA 2: Metas de Gestión
                 </button>
                 <button
-                  onClick={() => setSelectedForma('forma3')}
+                  onClick={() => handleFormaChange('forma3')}
                   className={`px-3 py-1.5 rounded text-xs font-bold transition-all ${
                     selectedForma === 'forma3'
                       ? 'bg-sky-800 text-white shadow-xs'

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { ExecutiveSummary, Project, UserProfile } from '../types';
 
-const API_BASE = 'http://localhost:8000/api/v1';
+const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -31,6 +31,7 @@ api.interceptors.response.use(
         responsable_proyecto: 'responsable.obras@sgp.gob',
         supervisor_fiscal: 'supervisor.fiscal@sgp.gob',
         planificacion: 'planificacion@sgp.gob',
+        control_social: 'supervisor.fiscal@sgp.gob',
       };
       const email = roleEmails[currentRole] || 'alcalde@sgp.gob';
       try {

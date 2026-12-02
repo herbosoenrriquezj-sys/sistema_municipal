@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Printer, Download, Building2, CheckCircle2, AlertTriangle, 
+  Printer, Download, CheckCircle2, AlertTriangle, 
   Clock, ShieldCheck, ArrowLeft, FileCheck, Layers, FileSpreadsheet
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { dashboardService } from '../services/api';
 
 interface OfficialReportViewProps {
@@ -136,7 +137,8 @@ export const OfficialReportView: React.FC<OfficialReportViewProps> = ({ onBack }
       <div className="bg-white rounded-xl p-6 sm:p-10 md:p-12 border border-slate-200 shadow-xs text-slate-900 print:border-none print:shadow-none print:p-0 print:m-0 space-y-6 sm:space-y-8 font-serif">
         
         {/* Encabezado Oficial Institucional */}
-        <div className="border-b-2 border-slate-900 pb-6 text-center space-y-1">
+        <div className="border-b-2 border-slate-900 pb-6 text-center space-y-1.5">
+          <BrandLogo variant="report" className="mb-2" />
           <p className="text-[11px] font-bold tracking-widest uppercase text-slate-600">
             ESTADO PLURINACIONAL DE BOLIVIA
           </p>

@@ -9,10 +9,29 @@ import { transparencyService } from '../services/api';
 
 interface CitizenPortalViewProps {
   currentRole: string;
+  initialSubTab?: 'projects' | 'inquiries';
+  navTrigger?: number;
+  onSubTabChange?: (tab: 'projects' | 'inquiries') => void;
 }
 
-export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({ currentRole }) => {
-  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries'>('projects');
+export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
+  currentRole,
+  initialSubTab,
+  navTrigger,
+  onSubTabChange,
+}) => {
+  const [activeTab, setActiveTab] = useState<'projects' | 'inquiries'>(initialSubTab || 'projects');
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveTab(initialSubTab);
+    }
+  }, [initialSubTab, navTrigger]);
+
+  const handleTabChange = (tab: 'projects' | 'inquiries') => {
+    setActiveTab(tab);
+    onSubTabChange?.(tab);
+  };
   const [selectedDistrict, setSelectedDistrict] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   
@@ -142,7 +161,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({ currentRol
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex space-x-1.5 bg-slate-100 p-1 rounded-lg w-fit text-xs font-bold">
           <button
-            onClick={() => setActiveTab('projects')}
+            onClick={() => handleTabChange('projects')}
             className={`px-3.5 py-1.5 rounded-md transition-all ${
               activeTab === 'projects'
                 ? 'bg-white text-slate-900 shadow-xs'
@@ -152,7 +171,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({ currentRol
             Obras por Distrito ({projects.length})
           </button>
           <button
-            onClick={() => setActiveTab('inquiries')}
+            onClick={() => handleTabChange('inquiries')}
             className={`px-3.5 py-1.5 rounded-md transition-all ${
               activeTab === 'inquiries'
                 ? 'bg-white text-slate-900 shadow-xs'

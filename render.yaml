@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sgp-municipal
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AUTO_SEED
+        value: "true"
+      - key: CORS_ALLOW_ALL
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend_dist
