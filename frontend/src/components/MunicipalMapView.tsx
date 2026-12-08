@@ -158,14 +158,14 @@ export const MunicipalMapView: React.FC<MunicipalMapViewProps> = ({
       // Popup enriquecido con acceso directo a Google Maps y Street View 360°
       const popupHtml = `
         <div style="font-family: system-ui, sans-serif; padding: 4px; min-width: 220px;">
-          <span style="font-family: monospace; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">${p.code}</span>
-          <h4 style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 2px 0 6px 0;">${p.name}</h4>
-          <p style="font-size: 11px; color: #475569; margin: 0 0 6px 0;">📍 ${p.location_name || 'Ubicación municipal'}</p>
+          <span class="sgp-popup-sub" style="font-family: monospace; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">${p.code}</span>
+          <h4 class="sgp-popup-title" style="font-size: 13px; font-weight: 800; color: #0f172a; margin: 2px 0 6px 0;">${p.name}</h4>
+          <p class="sgp-popup-sub" style="font-size: 11px; color: #475569; margin: 0 0 6px 0;">📍 ${p.location_name || 'Ubicación municipal'}</p>
           <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 8px;">
             <span>Avance Real:</span>
             <span style="color: ${colorBg};">${p.progress.real}% / ${p.progress.planned}%</span>
           </div>
-          <div style="display: flex; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 6px;">
+          <div class="sgp-popup-divider" style="display: flex; gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 6px;">
             <a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener noreferrer" style="flex: 1; text-align: center; background: #0284c7; color: white; padding: 4px 6px; border-radius: 6px; text-decoration: none; font-size: 10px; font-weight: 700;">
               Google Maps
             </a>

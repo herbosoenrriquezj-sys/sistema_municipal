@@ -13,7 +13,10 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(150), nullable=False)
     phone = Column(String(30))
-    role = Column(String(40), nullable=False)  # alcalde, director_area, responsable_proyecto, supervisor_fiscal, planificacion, control_social, tenant_admin, super_admin
+    role = Column(String(40), nullable=False)  # SIGEM: admin, alcalde, secretario, director, tecnico (legado: director_area, responsable_proyecto, ...)
+    username = Column(String(60), nullable=True, index=True)  # usuario de ingreso SIGEM (ej. dir.dop)
+    direccion = Column(String(120), nullable=True)  # Dirección a la que pertenece (director/tecnico)
+    cargo = Column(String(150), nullable=True)  # Cargo / nombre de responsable (ej. Resp. Contabilidad)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 

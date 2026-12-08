@@ -7,6 +7,10 @@ class Token(BaseModel):
     role: str
     tenant_id: str
     user_name: str
+    username: Optional[str] = None
+    direccion: Optional[str] = None
+    cargo: Optional[str] = None
+    can_meeting_mode: bool = False
 
 class TokenPayload(BaseModel):
     sub: Optional[str] = None
@@ -14,7 +18,8 @@ class TokenPayload(BaseModel):
     tenant_id: Optional[str] = None
 
 class LoginRequest(BaseModel):
-    email: str
+    email: Optional[str] = None  # correo o nombre de usuario
+    username: Optional[str] = None
     password: str
     tenant_slug: Optional[str] = None
 
@@ -25,6 +30,9 @@ class UserResponse(BaseModel):
     role: str
     tenant_id: str
     is_active: bool
+    username: Optional[str] = None
+    direccion: Optional[str] = None
+    cargo: Optional[str] = None
 
     class Config:
         from_attributes = True

@@ -1,142 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
-  Check,
-  ChevronDown,
   AlertTriangle,
   ClipboardCheck,
-  PanelsTopLeft,
-  LayoutGrid,
   ArrowRight,
   CheckCircle2,
-  Shield,
 } from 'lucide-react';
-import { ROLES, getRoleDefinition, NavTabId } from '../config/navigation';
+import { NavTabId } from '../config/navigation';
 import { ExecutiveSummary } from '../types';
-
-interface RoleSelectorProps {
-  currentRole: string;
-  onChangeRole: (role: string) => void;
-  variant?: 'light' | 'compact';
-}
-
-export const RoleSelector: React.FC<RoleSelectorProps> = ({
-  currentRole,
-  onChangeRole,
-  variant = 'light',
-}) => {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const currentRoleObj = getRoleDefinition(currentRole);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      window.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [open]);
-
-  return (
-    <div ref={containerRef} className="relative flex-shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        className={`flex items-center space-x-2 py-1.5 px-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs transition-all focus:outline-none focus:ring-2 focus:ring-sky-500/30 ${
-          open ? 'ring-2 ring-sky-500/20 border-sky-300 bg-white' : ''
-        }`}
-        title="Cambiar perfil institucional y permisos"
-      >
-        <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${currentRoleObj.accentClass}`}>
-          {currentRoleObj.initials}
-        </span>
-        {variant === 'light' && (
-          <div className="text-left hidden sm:block">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block leading-none">
-              Perfil Activo
-            </span>
-            <span className="font-bold text-slate-800 text-xs">{currentRoleObj.shortLabel}</span>
-          </div>
-        )}
-        {variant === 'compact' && (
-          <span className="font-bold text-slate-800 hidden sm:inline">{currentRoleObj.shortLabel}</span>
-        )}
-        <span className="font-bold text-slate-800 sm:hidden">{currentRoleObj.shortLabel}</span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
-            open ? 'rotate-180 text-sky-600' : ''
-          }`}
-        />
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs animate-popIn origin-top-right"
-        >
-          <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1">
-              <Shield className="w-3 h-3 text-sky-600" />
-              <span>Simulación de Roles (RBAC)</span>
-            </span>
-            <span className="text-[10px] font-mono text-emerald-600 font-semibold">Activo</span>
-          </div>
-          <div className="max-h-80 overflow-y-auto py-1">
-            {ROLES.map((r) => {
-              const isSelected = r.key === currentRole;
-              return (
-                <button
-                  key={r.key}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onChangeRole(r.key);
-                    setOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 flex items-center justify-between hover:bg-slate-50 transition-colors ${
-                    isSelected ? 'bg-sky-50/80 text-sky-900' : 'text-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2.5 min-w-0">
-                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold flex-shrink-0 ${r.accentClass}`}>
-                      {r.initials}
-                    </span>
-                    <div className="min-w-0">
-                      <div className={`font-semibold truncate ${isSelected ? 'text-sky-950' : 'text-slate-900'}`}>
-                        {r.label}
-                      </div>
-                      <div className="text-[10px] text-slate-500 truncate">{r.roleDesc}</div>
-                    </div>
-                  </div>
-                  {isSelected && <Check className="w-4 h-4 text-sky-600 flex-shrink-0 ml-2" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
 
 interface NotificationsPopoverProps {
   summary: ExecutiveSummary | null;
   pendingReportsCount: number;
   onSelectProject: (projectId: string) => void;
   onNavigate: (tab: NavTabId, subTab?: string) => void;
+  placement?: 'sidebar' | 'dropdown';
+  compact?: boolean;
 }
 
 export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
@@ -144,9 +23,13 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
   pendingReportsCount,
   onSelectProject,
   onNavigate,
+  placement = 'sidebar',
+  compact = false,
 }) => {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 80, left: 280 });
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const criticalProjects = summary?.critical_projects || [];
   const totalAlerts = criticalProjects.length + (pendingReportsCount > 0 ? 1 : 0);
@@ -169,43 +52,81 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
     };
   }, [open]);
 
+  const handleToggle = () => {
+    if (!open && placement === 'sidebar' && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setCoords({
+        top: Math.min(rect.top, Math.max(16, window.innerHeight - 400)),
+        left: rect.right + 12,
+      });
+    }
+    setOpen((prev) => !prev);
+  };
+
   return (
     <div ref={containerRef} className="relative flex-shrink-0">
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggle}
         aria-expanded={open}
         aria-label="Centro de alertas y fiscalización"
         title="Alertas de obras y fiscalización pendiente"
-        className={`relative p-2 rounded-lg border transition-all focus:outline-none focus:ring-2 focus:ring-sky-500/30 ${
-          open
-            ? 'bg-sky-50 border-sky-300 text-sky-700'
-            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900'
+        className={`relative flex items-center justify-center rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-sky-500/40 ${
+          compact ? 'w-10 h-9' : 'px-2.5 py-2 space-x-1.5'
+        } ${
+          placement === 'sidebar'
+            ? open
+              ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
+              : 'bg-slate-800/70 hover:bg-slate-800 border-slate-700/80 text-slate-300 hover:text-white'
+            : open
+            ? 'bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-500/40 text-sky-700 dark:text-sky-300'
+            : 'bg-slate-100 dark:bg-[#16243e] hover:bg-slate-200 dark:hover:bg-[#1e2f4d] border-slate-200 dark:border-[#223556] text-slate-700 dark:text-slate-200'
         }`}
       >
-        <Bell className="w-4 h-4" />
+        <Bell className="w-4 h-4 flex-shrink-0" />
+        {!compact && <span className="text-[11px] font-semibold">Alertas</span>}
         {totalAlerts > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm ring-2 ring-white">
+          <span
+            className={`${
+              compact
+                ? 'absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1'
+                : 'min-w-[18px] h-[18px] px-1'
+            } rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-sm`}
+          >
             {totalAlerts}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-popIn origin-top-right">
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div
+          style={
+            placement === 'sidebar' && typeof window !== 'undefined' && window.innerWidth >= 1024
+              ? { position: 'fixed', top: `${coords.top}px`, left: `${coords.left}px` }
+              : undefined
+          }
+          className={`${
+            placement === 'sidebar'
+              ? 'fixed lg:fixed left-3 right-3 lg:right-auto top-20 lg:top-auto lg:w-96 animate-flyoutIn'
+              : 'absolute right-0 mt-2 w-80 sm:w-96 animate-popIn origin-top-right'
+          } bg-white dark:bg-[#0f1a2e] rounded-2xl shadow-2xl border border-slate-200 dark:border-[#1e2f4d] overflow-hidden z-[75]`}
+        >
+          <div className="px-4 py-3 bg-slate-50 dark:bg-[#0b1324] border-b border-slate-200 dark:border-[#1e2f4d] flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-slate-900">Centro de Alertas Municipales</h3>
-              <p className="text-[11px] text-slate-500">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                Centro de Alertas Municipales
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Desvíos de cronograma y reportes por validar
               </p>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-[#16243e] text-slate-700 dark:text-sky-300 border border-transparent dark:border-[#243656]">
               {totalAlerts} {totalAlerts === 1 ? 'aviso' : 'avisos'}
             </span>
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-[#1e2f4d]">
             {pendingReportsCount > 0 && (
               <button
                 type="button"
@@ -213,25 +134,25 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   onNavigate('field', 'review');
                   setOpen(false);
                 }}
-                className="w-full text-left px-4 py-3 hover:bg-amber-50/70 transition-colors flex items-start space-x-3 group"
+                className="w-full text-left px-4 py-3 hover:bg-amber-50/70 dark:hover:bg-amber-500/10 transition-colors flex items-start space-x-3 group"
               >
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center flex-shrink-0 mt-0.5">
                   <ClipboardCheck className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       Avances pendientes de validación
                     </span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-500/30 text-amber-900 dark:text-amber-200">
                       {pendingReportsCount}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Reportes con GPS esperan aprobación del Fiscal de Obras.
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
+                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-500 group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
               </button>
             )}
 
@@ -243,50 +164,52 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   onSelectProject(proj.project_id);
                   setOpen(false);
                 }}
-                className="w-full text-left px-4 py-3 hover:bg-rose-50/60 transition-colors flex items-start space-x-3 group"
+                className="w-full text-left px-4 py-3 hover:bg-rose-50/60 dark:hover:bg-rose-500/10 transition-colors flex items-start space-x-3 group"
               >
-                <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 flex items-center justify-center flex-shrink-0 mt-0.5">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-[10px] font-mono font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-500/20 px-1.5 py-0.5 rounded">
                       {proj.code}
                     </span>
-                    <span className="text-[10px] font-semibold text-rose-600">
+                    <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                       Cumplimiento {(proj.compliance_index * 100).toFixed(0)}%
                     </span>
                   </div>
-                  <p className="text-xs font-semibold text-slate-900 truncate mt-1">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate mt-1">
                     {proj.name}
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     Real: {proj.real_progress_pct}% vs Prog: {proj.planned_progress_pct}%
                   </p>
                 </div>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-rose-700 group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
+                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all flex-shrink-0 mt-1" />
               </button>
             ))}
 
             {totalAlerts === 0 && (
               <div className="px-4 py-8 text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-800">Sin alertas críticas activas</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  Sin alertas críticas activas
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Todas las obras y reportes están al día.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#0b1324] border-t border-slate-200 dark:border-[#1e2f4d] flex items-center justify-between">
             <button
               type="button"
               onClick={() => {
                 onNavigate('dashboard');
                 setOpen(false);
               }}
-              className="text-[11px] font-bold text-sky-700 hover:text-sky-900 transition-colors"
+              className="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300 transition-colors"
             >
               Ver tablero de semáforos →
             </button>
@@ -296,58 +219,13 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                 onNavigate('projects', 'scurve');
                 setOpen(false);
               }}
-              className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+              className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               Curva S
             </button>
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-interface LayoutSwitcherProps {
-  layoutStyle: 'sidebar' | 'topbar';
-  onChangeLayout: (style: 'sidebar' | 'topbar') => void;
-}
-
-export const LayoutSwitcher: React.FC<LayoutSwitcherProps> = ({
-  layoutStyle,
-  onChangeLayout,
-}) => {
-  return (
-    <div
-      className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs flex-shrink-0"
-      role="group"
-      aria-label="Estilo de barra de menú"
-    >
-      <button
-        type="button"
-        onClick={() => onChangeLayout('sidebar')}
-        className={`px-2 sm:px-2.5 py-1 rounded-md font-semibold transition-all flex items-center space-x-1 ${
-          layoutStyle === 'sidebar'
-            ? 'bg-white text-sky-800 shadow-sm'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-        title="Menú lateral interactivo plegable"
-      >
-        <PanelsTopLeft className="w-3.5 h-3.5" />
-        <span className="hidden md:inline">Lateral</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onChangeLayout('topbar')}
-        className={`px-2 sm:px-2.5 py-1 rounded-md font-semibold transition-all flex items-center space-x-1 ${
-          layoutStyle === 'topbar'
-            ? 'bg-white text-sky-800 shadow-sm'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-        title="Barra de menú superior con submenús"
-      >
-        <LayoutGrid className="w-3.5 h-3.5" />
-        <span className="hidden md:inline">Superior</span>
-      </button>
     </div>
   );
 };

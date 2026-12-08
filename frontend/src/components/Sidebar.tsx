@@ -11,8 +11,12 @@ import {
   Star,
   Sparkles,
   FolderKanban,
+  Sun,
+  Moon,
+  RefreshCw,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { NotificationsPopover } from './MenuUtilities';
 import {
   NAV_SECTIONS,
   ALL_NAV_ITEMS,
@@ -40,6 +44,10 @@ interface SidebarProps {
   isCollapsed: boolean;
   setIsCollapsed: (collapsed: boolean) => void;
   onOpenCommandPalette: () => void;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
+  onRefresh: () => void;
+  isRefreshing: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -59,6 +67,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   setIsCollapsed,
   onOpenCommandPalette,
+  theme,
+  onToggleTheme,
+  onRefresh,
+  isRefreshing,
 }) => {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [filterText, setFilterText] = useState('');
@@ -108,19 +120,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     localStorage.setItem('sgp_pinned_tabs', JSON.stringify(pinnedTabs));
   }, [pinnedTabs]);
 
-  // Expandir automáticamente el submenú del módulo activo
   useEffect(() => {
     setExpandedMenus((prev) => ({ ...prev, [currentTab]: true }));
   }, [currentTab]);
 
-  // Cerrar peek si se descolapsa manualmente
   useEffect(() => {
     if (!isCollapsed) setIsPeeking(false);
   }, [isCollapsed]);
 
   const currentRoleObj = getRoleDefinition(currentRole);
-
-  // Determina si el sidebar se muestra visualmente expandido
   const showExpanded = !isCollapsed || isPeeking || isOpenMobile;
 
   const projectLightMap = useMemo(() => {
@@ -249,20 +257,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : 'bg-rose-400';
 
       return (
-        <span className="flex items-center space-x-1.5">
+        <span className="flex items-center space-x-1.5 flex-shrink-0">
           <span className={`w-2 h-2 rounded-full ${dotClass} animate-pulse`} />
           {crit > 0 ? (
             <span
-              className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                isActive ? 'bg-sky-700 text-white' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+              className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap ${
+                isActive
+                  ? 'bg-sky-700 text-white'
+                  : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
               }`}
             >
               {crit}
             </span>
           ) : (
             <span
-              className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                isActive ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-400'
+              className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap ${
+                isActive ? 'bg-sky-700 text-sky-100' : 'bg-[#16243e] text-slate-300'
               }`}
             >
               {item.staticBadge}
@@ -275,8 +285,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (item.badgeType === 'projects_count') {
       return (
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-            isActive ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-300'
+          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap flex-shrink-0 ${
+            isActive ? 'bg-sky-700 text-sky-100' : 'bg-[#16243e] text-slate-300'
           }`}
         >
           {projects.length}
@@ -287,15 +297,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (item.badgeType === 'pending_reports') {
       if (pendingReportsCount > 0) {
         return (
-          <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold bg-amber-500 text-slate-950 shadow-sm">
+          <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold bg-amber-500 text-slate-950 shadow-sm whitespace-nowrap flex-shrink-0">
             {pendingReportsCount}
           </span>
         );
       }
       return (
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-            isActive ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-400'
+          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap flex-shrink-0 ${
+            isActive ? 'bg-sky-700 text-sky-100' : 'bg-[#16243e] text-slate-400'
           }`}
         >
           GPS
@@ -306,8 +316,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (item.staticBadge) {
       return (
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-            isActive ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-400'
+          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap flex-shrink-0 ${
+            isActive ? 'bg-sky-700 text-sky-100' : 'bg-[#16243e] text-slate-400'
           }`}
         >
           {item.staticBadge}
@@ -324,11 +334,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpenMobile && (
         <div
           onClick={() => setIsOpenMobile(false)}
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 lg:hidden transition-opacity"
         />
       )}
 
-      {/* Sidebar Lateral Interactivo */}
+      {/* Sidebar Lateral Único */}
       <aside
         onMouseEnter={() => {
           if (isCollapsed && hoverExpandEnabled && !isOpenMobile) {
@@ -340,27 +350,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           scheduleFlyoutClose();
         }}
         aria-label="Menú lateral principal"
-        className={`fixed top-0 bottom-0 left-0 z-50 bg-slate-900 border-r border-slate-800 text-white flex flex-col transition-all duration-300 ease-in-out shadow-2xl ${
+        className={`fixed top-0 bottom-0 left-0 z-50 bg-[#0b1324] border-r border-[#182640] text-white flex flex-col transition-all duration-300 ease-in-out shadow-2xl ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${showExpanded ? 'w-72 lg:w-[272px]' : 'w-72 lg:w-[78px]'}`}
+        } ${showExpanded ? 'w-72 lg:w-[276px]' : 'w-72 lg:w-[78px]'}`}
       >
-        {/* Botón flotante de colapsar/expandir en el borde derecho (sin colisionar con el logo) */}
+        {/* Botón flotante de colapsar/expandir en el borde derecho */}
         <button
           type="button"
           onClick={() => {
             setIsPeeking(false);
             setIsCollapsed(!isCollapsed);
           }}
-          className="hidden lg:flex items-center justify-center w-7 h-7 rounded-full bg-slate-800 hover:bg-sky-600 text-slate-300 hover:text-white border border-slate-600 hover:border-sky-400 shadow-lg transition-all absolute -right-3.5 top-5 z-50"
+          className="hidden lg:flex items-center justify-center w-7 h-7 rounded-full bg-[#16243e] hover:bg-sky-600 text-slate-300 hover:text-white border border-[#2a3f66] hover:border-sky-400 shadow-lg transition-all absolute -right-3.5 top-5 z-50"
           title={`${isCollapsed ? 'Expandir' : 'Contraer'} menú lateral (Ctrl+B)`}
           aria-label={isCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
 
-        {/* Cabecera del Sidebar */}
+        {/* Cabecera del Sidebar con Logo Oficial */}
         <div
-          className={`h-[70px] flex items-center border-b border-slate-800 flex-shrink-0 ${
+          className={`h-[70px] flex items-center border-b border-[#182640] flex-shrink-0 bg-gradient-to-r from-[#0b1324] to-[#0f1c34] ${
             showExpanded ? 'px-3.5 justify-between gap-2' : 'px-0 justify-center'
           }`}
         >
@@ -398,7 +408,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </button>
 
-          {/* Toggle de Auto-Expansión al pasar el cursor (solo visible expandido en desktop) */}
           {showExpanded && !isOpenMobile && (
             <button
               type="button"
@@ -406,7 +415,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-lg border transition-colors flex-shrink-0 ${
                 hoverExpandEnabled
                   ? 'bg-sky-500/20 border-sky-400/40 text-sky-300'
-                  : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-white'
+                  : 'bg-[#16243e]/80 border-[#243656] text-slate-400 hover:text-white'
               }`}
               title={
                 hoverExpandEnabled
@@ -418,19 +427,89 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
 
-          {/* Botón cerrar en móvil */}
           <button
             type="button"
             onClick={() => setIsOpenMobile(false)}
-            className="lg:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+            className="lg:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-[#16243e] transition-colors"
             aria-label="Cerrar menú lateral"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Barra de Utilidades Integradas (Tema Oscuro/Claro + Alertas + Sincronizar) */}
+        <div className="px-3 pt-2.5 pb-1.5 flex-shrink-0">
+          {showExpanded ? (
+            <div className="flex items-center justify-between gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="flex-1 flex items-center justify-center space-x-1.5 px-2.5 py-2 rounded-xl bg-[#111e36] hover:bg-[#162745] border border-[#1e2f4d] text-[11px] font-semibold text-slate-200 transition-colors"
+                title={theme === 'dark' ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Claro</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Oscuro</span>
+                  </>
+                )}
+              </button>
+
+              <NotificationsPopover
+                summary={summary}
+                pendingReportsCount={pendingReportsCount}
+                onSelectProject={(projId) => onSelectProject(projId, 'edt')}
+                onNavigate={onNavigate}
+                placement="sidebar"
+                compact={false}
+              />
+
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="p-2 rounded-xl bg-[#111e36] hover:bg-[#162745] border border-[#1e2f4d] text-slate-300 hover:text-emerald-400 transition-colors"
+                title="Sincronizar datos municipales"
+                aria-label="Sincronizar datos municipales"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-sky-400' : ''}`}
+                />
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center space-y-1.5">
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="w-10 h-9 rounded-xl bg-[#111e36] hover:bg-[#162745] border border-[#1e2f4d] text-slate-200 flex items-center justify-center transition-colors"
+                title={theme === 'dark' ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4 text-sky-400" />
+                )}
+              </button>
+
+              <NotificationsPopover
+                summary={summary}
+                pendingReportsCount={pendingReportsCount}
+                onSelectProject={(projId) => onSelectProject(projId, 'edt')}
+                onNavigate={onNavigate}
+                placement="sidebar"
+                compact={true}
+              />
+            </div>
+          )}
+        </div>
+
         {/* Buscador Rápido dentro del Sidebar */}
-        <div className={`px-3 pt-3 pb-1 flex-shrink-0 ${showExpanded ? '' : 'flex justify-center'}`}>
+        <div className={`px-3 pb-1 flex-shrink-0 ${showExpanded ? '' : 'flex justify-center'}`}>
           {showExpanded ? (
             <div className="relative flex items-center">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
@@ -439,7 +518,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder="Filtrar menú u obra..."
-                className="w-full bg-slate-800/80 hover:bg-slate-800 focus:bg-slate-950 text-xs text-white placeholder:text-slate-400 pl-8 pr-14 py-2 rounded-xl border border-slate-700/80 focus:border-sky-500 focus:outline-none transition-colors"
+                className="w-full bg-[#111e36] hover:bg-[#14233f] focus:bg-[#070d19] text-xs text-white placeholder:text-slate-400 pl-8 pr-14 py-2 rounded-xl border border-[#1e2f4d] focus:border-sky-500 focus:outline-none transition-colors"
               />
               {filterText ? (
                 <button
@@ -454,7 +533,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCommandPalette}
-                  className="absolute right-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-700/80 text-slate-300 hover:bg-sky-600 hover:text-white transition-colors"
+                  className="absolute right-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#16243e] text-slate-300 hover:bg-sky-600 hover:text-white border border-[#243656] transition-colors"
                   title="Abrir búsqueda global (Ctrl+K)"
                 >
                   Ctrl+K
@@ -465,7 +544,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="w-11 h-10 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/70 flex items-center justify-center transition-colors"
+              className="w-10 h-9 rounded-xl bg-[#111e36] hover:bg-[#162745] text-slate-300 hover:text-white border border-[#1e2f4d] flex items-center justify-center transition-colors"
               title="Buscar módulo u obra (Ctrl+K)"
             >
               <Search className="w-4 h-4" />
@@ -478,37 +557,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Sección de Accesos Fijados */}
           {showExpanded && !normalizedQuery && pinnedItems.length > 0 && (
             <div className="space-y-1">
-              {showExpanded ? (
-                <div className="px-2.5 pb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-400/90">
-                  <span className="flex items-center space-x-1">
-                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    <span>Accesos Fijados</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-500">{pinnedItems.length}</span>
-                </div>
-              ) : (
-                <div className="flex justify-center pb-1">
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400 opacity-75" />
-                </div>
-              )}
+              <div className="px-2.5 pb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-400/90">
+                <span className="flex items-center space-x-1">
+                  <Star className="w-3 h-3 fill-emerald-400 text-emerald-400" />
+                  <span>Accesos Fijados</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-500">{pinnedItems.length}</span>
+              </div>
 
-              <div className={showExpanded ? 'grid grid-cols-2 gap-1.5' : 'space-y-1'}>
+              <div className="grid grid-cols-2 gap-1.5">
                 {pinnedItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = currentTab === item.id;
-                  return showExpanded ? (
+                  return (
                     <button
                       key={`pin-${item.id}`}
                       type="button"
                       onClick={() => handleNavClick(item)}
                       className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
                         isActive
-                          ? 'bg-sky-600/20 border-sky-500/50 text-sky-200'
-                          : 'bg-slate-800/50 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+                          ? 'bg-sky-500/20 border-sky-500/50 text-sky-200'
+                          : 'bg-[#111e36]/70 border-[#182640] text-slate-300 hover:bg-[#16243e] hover:text-white'
                       }`}
                     >
                       <span className="flex items-center space-x-1.5 truncate">
-                        <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-sky-400' : 'text-slate-400'}`} />
+                        <Icon
+                          className={`w-3.5 h-3.5 flex-shrink-0 ${
+                            isActive ? 'text-sky-400' : 'text-slate-400'
+                          }`}
+                        />
                         <span className="truncate">{item.shortLabel}</span>
                       </span>
                       <span
@@ -519,14 +596,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <PinOff className="w-3 h-3" />
                       </span>
                     </button>
-                  ) : null;
+                  );
                 })}
               </div>
-              {showExpanded && <div className="pt-2 border-b border-slate-800/80" />}
+              <div className="pt-2 border-b border-[#182640]" />
             </div>
           )}
 
-          {/* Secciones Principales (Acordeón + Submenús + Flyouts) */}
+          {/* Secciones Principales */}
           {filteredSections.map((sec, secIdx) => {
             const isSecCollapsed = !normalizedQuery && collapsedSections[sec.id];
 
@@ -546,7 +623,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     />
                   </button>
                 ) : (
-                  secIdx > 0 && <div className="my-2 border-t border-slate-800" />
+                  secIdx > 0 && <div className="my-2 border-t border-[#182640]" />
                 )}
 
                 {(!isSecCollapsed || !showExpanded) &&
@@ -573,20 +650,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <div
                           className={`group relative flex items-center rounded-xl transition-all duration-150 ${
                             isActive
-                              ? 'bg-sky-600 text-white shadow-md shadow-sky-900/40'
-                              : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                              ? 'bg-gradient-to-r from-sky-600 to-sky-500 text-white shadow-lg shadow-sky-950/60'
+                              : 'text-slate-300 hover:text-white hover:bg-[#16243e]/80'
                           }`}
                         >
-                          {/* Indicador lateral activo */}
                           {isActive && (
-                            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-sky-200" />
+                            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-300" />
                           )}
 
                           <button
                             type="button"
                             onClick={() => handleNavClick(item)}
                             className={`flex-1 flex items-center min-w-0 ${
-                              showExpanded ? 'space-x-3 px-3 py-2.5' : 'justify-center p-3'
+                              showExpanded ? 'space-x-2.5 px-3 py-2.5' : 'justify-center p-3'
                             }`}
                           >
                             <Icon
@@ -607,17 +683,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             )}
                           </button>
 
-                          {/* Acciones rápidas en fila expandida: Fijar + Expandir submenú */}
                           {showExpanded && (
-                            <div className="flex items-center pr-1.5 space-x-0.5">
+                            <div className="flex items-center pr-1.5 space-x-0.5 flex-shrink-0">
                               <button
                                 type="button"
                                 onClick={(e) => togglePin(e, item.id)}
-                                title={isPinned ? 'Quitar de accesos fijados' : 'Fijar en accesos rápidos'}
+                                title={
+                                  isPinned ? 'Quitar de accesos fijados' : 'Fijar en accesos rápidos'
+                                }
                                 className={`p-1 rounded-md transition-opacity ${
                                   isPinned
-                                    ? 'text-amber-300 opacity-90 hover:opacity-100'
-                                    : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-amber-300'
+                                    ? 'text-emerald-300 opacity-90 hover:opacity-100'
+                                    : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-emerald-300'
                                 }`}
                               >
                                 <Pin className="w-3 h-3" />
@@ -631,7 +708,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                   className={`p-1 rounded-md transition-colors ${
                                     isActive
                                       ? 'text-sky-100 hover:bg-sky-700'
-                                      : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                                      : 'text-slate-400 hover:text-white hover:bg-[#1e2f4d]'
                                   }`}
                                 >
                                   <ChevronDown
@@ -645,9 +722,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           )}
                         </div>
 
-                        {/* Submenú Anidado Interactivo (cuando está expandido) */}
+                        {/* Submenú Anidado Interactivo */}
                         {showExpanded && hasSubItems && isMenuExpanded && (
-                          <div className="mt-1 ml-5 pl-3 border-l border-slate-700/80 space-y-0.5 animate-fadeIn">
+                          <div className="mt-1 ml-5 pl-3 border-l border-[#1e2f4d] space-y-0.5 animate-fadeIn">
                             {item.subItems!.map((sub) => {
                               const isSubActive = isActive && activeSubTab === sub.subTab;
                               return (
@@ -658,13 +735,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                   className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition-all ${
                                     isSubActive
                                       ? 'bg-sky-500/20 text-sky-200 font-bold border border-sky-500/30'
-                                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70 font-medium'
+                                      : 'text-slate-400 hover:text-white hover:bg-[#16243e]/70 font-medium'
                                   }`}
                                 >
                                   <span className="flex items-center space-x-2 truncate">
                                     <span
                                       className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                                        isSubActive ? 'bg-sky-400' : 'bg-slate-600'
+                                        isSubActive ? 'bg-emerald-400' : 'bg-slate-600'
                                       }`}
                                     />
                                     <span className="truncate">{sub.label}</span>
@@ -679,9 +756,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               );
                             })}
 
-                            {/* Accesos directos a obras dentro de Proyectos & EDT */}
                             {item.id === 'projects' && projects.length > 0 && !normalizedQuery && (
-                              <div className="pt-1.5 mt-1.5 border-t border-slate-800/90 space-y-0.5">
+                              <div className="pt-1.5 mt-1.5 border-t border-[#182640] space-y-0.5">
                                 <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
                                   Obras Activas ({projects.length})
                                 </div>
@@ -695,8 +771,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                       onClick={() => handleProjectShortcutClick(proj.id)}
                                       className={`w-full text-left px-2 py-1 rounded-md text-[11px] flex items-center space-x-2 transition-colors ${
                                         isProjSelected
-                                          ? 'bg-slate-800 text-sky-300 font-semibold'
-                                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                                          ? 'bg-[#16243e] text-sky-300 font-semibold'
+                                          : 'text-slate-400 hover:text-slate-200 hover:bg-[#111e36]'
                                       }`}
                                       title={proj.name}
                                     >
@@ -729,9 +805,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
 
-          {/* Resultados rápidos de Obras al filtrar en el Sidebar */}
+          {/* Resultados rápidos de Obras al filtrar */}
           {showExpanded && normalizedQuery && matchingProjects.length > 0 && (
-            <div className="space-y-1 pt-2 border-t border-slate-800">
+            <div className="space-y-1 pt-2 border-t border-[#182640]">
               <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center space-x-1.5">
                 <FolderKanban className="w-3 h-3" />
                 <span>Obras Encontradas ({matchingProjects.length})</span>
@@ -744,7 +820,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     handleProjectShortcutClick(proj.id);
                     setFilterText('');
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-lg bg-slate-800/60 hover:bg-slate-800 text-xs transition-colors"
+                  className="w-full text-left px-2.5 py-2 rounded-lg bg-[#111e36] hover:bg-[#16243e] text-xs transition-colors"
                 >
                   <div className="flex items-center space-x-1.5">
                     <span
@@ -766,20 +842,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {showExpanded && normalizedQuery && filteredSections.length === 0 && matchingProjects.length === 0 && (
-            <div className="px-3 py-6 text-center text-xs text-slate-400">
-              Sin coincidencias para "{filterText}"
-            </div>
-          )}
+          {showExpanded &&
+            normalizedQuery &&
+            filteredSections.length === 0 &&
+            matchingProjects.length === 0 && (
+              <div className="px-3 py-6 text-center text-xs text-slate-400">
+                Sin coincidencias para "{filterText}"
+              </div>
+            )}
         </div>
 
         {/* Tarjeta de Perfil y Selector de Rol Institucional */}
-        <div className="p-3 border-t border-slate-800 bg-slate-950/70 flex-shrink-0">
+        <div className="p-3 border-t border-[#182640] bg-[#070d19]/90 flex-shrink-0">
           <div className="relative">
             <button
               type="button"
               onClick={() => setRoleDropdownOpen((prev) => !prev)}
-              className={`w-full flex items-center rounded-xl hover:bg-slate-800 transition-colors ${
+              className={`w-full flex items-center rounded-xl hover:bg-[#16243e] transition-colors ${
                 !showExpanded ? 'justify-center p-2' : 'p-2 space-x-3'
               }`}
               title="Cambiar perfil de usuario institucional"
@@ -796,7 +875,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {currentRoleObj.label}
                   </span>
                   <span className="text-[10px] text-emerald-400 font-medium truncate flex items-center">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse" />
                     Sesión Activa
                   </span>
                 </div>
@@ -811,7 +890,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
             </button>
 
-            {/* Menú Desplegable Flotante de Roles */}
             {roleDropdownOpen && (
               <>
                 <div
@@ -819,11 +897,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => setRoleDropdownOpen(false)}
                 />
                 <div
-                  className={`absolute bottom-full mb-2 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs animate-popIn ${
+                  className={`absolute bottom-full mb-2 bg-white dark:bg-[#0f1a2e] text-slate-900 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-[#1e2f4d] py-1.5 z-50 text-xs animate-popIn ${
                     !showExpanded ? 'left-full ml-3 w-64' : 'left-0 right-0 w-64'
                   }`}
                 >
-                  <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="px-3 py-1.5 border-b border-slate-100 dark:border-[#1e2f4d] text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Cambiar Perfil Institucional
                   </div>
                   <div className="max-h-72 overflow-y-auto">
@@ -837,15 +915,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             setCurrentRole(r.key);
                             setRoleDropdownOpen(false);
                           }}
-                          className={`w-full text-left px-3 py-2 flex items-center justify-between hover:bg-slate-50 transition-colors ${
-                            isSelected ? 'bg-sky-50 text-sky-900 font-bold' : 'text-slate-700'
+                          className={`w-full text-left px-3 py-2 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-[#16243e] transition-colors ${
+                            isSelected
+                              ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-900 dark:text-sky-200 font-bold'
+                              : 'text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           <div className="min-w-0 pr-2">
-                            <div className="font-semibold text-slate-900 truncate">{r.label}</div>
-                            <div className="text-[10px] text-slate-500 truncate">{r.roleDesc}</div>
+                            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {r.label}
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              {r.roleDesc}
+                            </div>
                           </div>
-                          {isSelected && <Check className="w-4 h-4 text-sky-600 flex-shrink-0" />}
+                          {isSelected && (
+                            <Check className="w-4 h-4 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+                          )}
                         </button>
                       );
                     })}
@@ -857,7 +943,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </aside>
 
-      {/* Flyout Interactivo Flotante (renderizado fuera de overflow-y-auto para evitar recorte horizontal) */}
+      {/* Flyout Interactivo Flotante cuando el Sidebar está Colapsado */}
       {!showExpanded && flyoutState && (
         <div
           className="hidden lg:block fixed pl-2.5 z-[60]"
@@ -865,15 +951,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onMouseEnter={clearFlyoutTimer}
           onMouseLeave={scheduleFlyoutClose}
         >
-          <div className="w-64 bg-slate-950 text-white rounded-xl shadow-2xl border border-slate-700/90 py-2 animate-flyoutIn">
+          <div className="w-64 bg-[#0b1324] text-white rounded-xl shadow-2xl border border-[#243656] py-2 animate-flyoutIn">
             <button
               type="button"
               onClick={() => handleNavClick(flyoutState.item)}
-              className="w-full text-left px-3.5 py-2 border-b border-slate-800 hover:bg-slate-900 transition-colors"
+              className="w-full text-left px-3.5 py-2 border-b border-[#182640] hover:bg-[#111e36] transition-colors"
             >
               <div className="flex items-center justify-between">
                 <span className="font-bold text-xs text-white">{flyoutState.item.label}</span>
-                <span className="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">
+                <span className="text-[10px] font-mono text-sky-300 bg-sky-500/15 px-1.5 py-0.5 rounded border border-sky-500/30">
                   Alt+{flyoutState.item.shortcut}
                 </span>
               </div>
@@ -895,7 +981,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition-colors ${
                         isSubActive
                           ? 'bg-sky-600 text-white font-bold'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                          : 'text-slate-300 hover:bg-[#16243e] hover:text-white'
                       }`}
                     >
                       <span className="truncate">{sub.label}</span>
@@ -911,7 +997,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
 
             {flyoutState.item.id === 'projects' && projects.length > 0 && (
-              <div className="border-t border-slate-800 mt-1 pt-1.5 px-1.5 space-y-0.5">
+              <div className="border-t border-[#182640] mt-1 pt-1.5 px-1.5 space-y-0.5">
                 <div className="px-2 text-[9px] font-bold uppercase tracking-wider text-slate-500">
                   Ir directo a obra
                 </div>
@@ -920,7 +1006,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     key={`fly-${proj.id}`}
                     type="button"
                     onClick={() => handleProjectShortcutClick(proj.id)}
-                    className="w-full text-left px-2 py-1 rounded-md text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-2"
+                    className="w-full text-left px-2 py-1 rounded-md text-[11px] text-slate-300 hover:bg-[#16243e] hover:text-white flex items-center space-x-2"
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${

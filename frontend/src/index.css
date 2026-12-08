@@ -63,8 +63,263 @@
 
 body {
   margin: 0;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: #F5F3EF;
+  color: #111111;
 }
 
+html.dark body {
+  background-color: #070d19;
+  color: #f1f5f9;
+  color-scheme: dark;
+}
+
+/* Scrollbar institucional en modo oscuro */
+html.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #0b1324;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #1e2f4d;
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #0284c7;
+}
+
+/* Leaflet Popups y controles integrados al modo oscuro */
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: #0f1a2e;
+  color: #f1f5f9;
+  border: 1px solid #1e2f4d;
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.7);
+}
+
+html.dark .leaflet-popup-content-wrapper * {
+  color: inherit;
+}
+
+html.dark .leaflet-popup-content-wrapper .sgp-popup-title {
+  color: #f1f5f9 !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .sgp-popup-sub {
+  color: #94a3b8 !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .sgp-popup-divider {
+  border-top-color: #1e2f4d !important;
+}
+
+html.dark .leaflet-container a.leaflet-popup-close-button {
+  color: #94a3b8;
+}
+
+html.dark .leaflet-bar a {
+  background-color: #0f1a2e;
+  color: #e2e8f0;
+  border-color: #1e2f4d;
+}
+
+html.dark .leaflet-bar a:hover {
+  background-color: #16243e;
+  color: #38bdf8;
+}
+
+/* Paleta cohesiva Modo Oscuro para las vistas de contenido (solo pantalla; impresión permanece papel blanco) */
+@media screen {
+  html.dark main .bg-white:not(.brand-logo-surface),
+  html.dark main .bg-white\/80:not(.brand-logo-surface),
+  html.dark main .bg-white\/90:not(.brand-logo-surface) {
+    background-color: #0f1a2e !important;
+  }
+
+  html.dark main .bg-slate-50,
+  html.dark main .bg-slate-50\/50,
+  html.dark main .bg-slate-50\/70,
+  html.dark main .bg-slate-50\/80 {
+    background-color: #0b1324 !important;
+  }
+
+  html.dark main .bg-slate-100 {
+    background-color: #16243e !important;
+  }
+
+  html.dark main .bg-slate-200 {
+    background-color: #1e2f4d !important;
+  }
+
+  html.dark main .bg-slate-900:not([class*="dark:bg-"]) {
+    background-color: #0b1324 !important;
+  }
+
+  html.dark main .bg-slate-800:not([class*="dark:bg-"]) {
+    background-color: #16243e !important;
+  }
+
+  html.dark main .bg-slate-100 > .bg-white,
+  html.dark main .bg-slate-800 > .bg-white {
+    background-color: #0284c7 !important;
+    color: #ffffff !important;
+  }
+
+  html.dark main .border-slate-100:not([class*="dark:border-"]),
+  html.dark main .border-slate-200:not([class*="dark:border-"]),
+  html.dark main .border-slate-300:not([class*="dark:border-"]) {
+    border-color: #1e2f4d !important;
+  }
+
+  html.dark main .border-slate-800:not([class*="dark:border-"]),
+  html.dark main .border-slate-900:not([class*="dark:border-"]) {
+    border-color: #2a3f66 !important;
+  }
+
+  html.dark main .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html.dark main .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1e2f4d !important;
+  }
+
+  html.dark main .text-slate-900 {
+    color: #f1f5f9 !important;
+  }
+
+  html.dark main .text-slate-800 {
+    color: #e2e8f0 !important;
+  }
+
+  html.dark main .text-slate-700 {
+    color: #cbd5e1 !important;
+  }
+
+  html.dark main .text-slate-600 {
+    color: #94a3b8 !important;
+  }
+
+  html.dark main .text-slate-500 {
+    color: #94a3b8 !important;
+  }
+
+  html.dark main .hover\:bg-slate-50:hover,
+  html.dark main .hover\:bg-slate-50\/50:hover {
+    background-color: #16243e !important;
+  }
+
+  html.dark main .hover\:bg-slate-100:hover,
+  html.dark main .hover\:bg-slate-200:hover {
+    background-color: #1e2f4d !important;
+  }
+
+  html.dark main .hover\:text-slate-900:hover {
+    color: #ffffff !important;
+  }
+
+  /* Tintes institucionales adaptados al modo oscuro */
+  html.dark main .bg-sky-50,
+  html.dark main .bg-sky-50\/70 {
+    background-color: rgba(14, 165, 233, 0.14) !important;
+  }
+  html.dark main .bg-sky-100 {
+    background-color: rgba(14, 165, 233, 0.22) !important;
+  }
+  html.dark main .border-sky-200,
+  html.dark main .border-sky-300 {
+    border-color: rgba(56, 189, 248, 0.32) !important;
+  }
+  html.dark main .text-sky-700,
+  html.dark main .text-sky-800,
+  html.dark main .text-sky-900 {
+    color: #7dd3fc !important;
+  }
+
+  html.dark main .bg-emerald-50,
+  html.dark main .bg-emerald-50\/70 {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+  }
+  html.dark main .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+  }
+  html.dark main .border-emerald-200,
+  html.dark main .border-emerald-300 {
+    border-color: rgba(52, 211, 153, 0.32) !important;
+  }
+  html.dark main .text-emerald-700,
+  html.dark main .text-emerald-800,
+  html.dark main .text-emerald-900 {
+    color: #6ee7b7 !important;
+  }
+
+  html.dark main .bg-amber-50,
+  html.dark main .bg-amber-50\/80,
+  html.dark main .bg-amber-100,
+  html.dark main .bg-amber-100\/70 {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+  }
+  html.dark main .bg-amber-200 {
+    background-color: rgba(245, 158, 11, 0.26) !important;
+  }
+  html.dark main .border-amber-200,
+  html.dark main .border-amber-300,
+  html.dark main .border-amber-300\/80 {
+    border-color: rgba(251, 191, 36, 0.32) !important;
+  }
+  html.dark main .text-amber-800,
+  html.dark main .text-amber-950 {
+    color: #fcd34d !important;
+  }
+
+  html.dark main .bg-rose-50,
+  html.dark main .bg-rose-50\/40,
+  html.dark main .bg-rose-50\/50 {
+    background-color: rgba(244, 63, 94, 0.14) !important;
+  }
+  html.dark main .bg-rose-100 {
+    background-color: rgba(244, 63, 94, 0.22) !important;
+  }
+  html.dark main .border-rose-100,
+  html.dark main .border-rose-200,
+  html.dark main .border-rose-300 {
+    border-color: rgba(251, 113, 133, 0.34) !important;
+  }
+  html.dark main .text-rose-600,
+  html.dark main .text-rose-700,
+  html.dark main .text-rose-800,
+  html.dark main .text-rose-900 {
+    color: #fda4af !important;
+  }
+
+  html.dark main .bg-purple-50\/70,
+  html.dark main .bg-indigo-50 {
+    background-color: rgba(139, 92, 246, 0.15) !important;
+  }
+  html.dark main .border-purple-200,
+  html.dark main .border-indigo-200 {
+    border-color: rgba(167, 139, 250, 0.32) !important;
+  }
+  html.dark main .text-purple-700,
+  html.dark main .text-purple-800,
+  html.dark main .text-indigo-700,
+  html.dark main .text-indigo-800 {
+    color: #c4b5fd !important;
+  }
+
+  /* Controles de formulario dentro de vistas en modo oscuro */
+  html.dark main input:not([type='checkbox']):not([type='radio']),
+  html.dark main select,
+  html.dark main textarea {
+    background-color: #0b1324 !important;
+    color: #f1f5f9 !important;
+    border-color: #243656 !important;
+  }
+
+  html.dark main input::placeholder,
+  html.dark main textarea::placeholder {
+    color: #64748b !important;
+  }
+}

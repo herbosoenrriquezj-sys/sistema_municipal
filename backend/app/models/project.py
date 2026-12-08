@@ -28,6 +28,17 @@ class Project(Base):
     baseline_frozen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+    # --- SIGEM: partida estilo SIGEP y métricas de gestión ---
+    codigo_sigep = Column(String(60), nullable=True, index=True)  # ej. 000-0000-001
+    apertura_programatica = Column(String(150), nullable=True)  # ej. 000 · Funcionamiento Ejecutivo
+    direccion = Column(String(120), nullable=True)
+    responsable_cargo = Column(String(150), nullable=True)
+    presupuesto_vigente = Column(Numeric(16, 2), nullable=True, default=0)
+    presupuesto_ejecutado = Column(Numeric(16, 2), nullable=True, default=0)  # acumulado al último corte
+    tareas_programadas = Column(Integer, nullable=True, default=0)  # total de la gestión
+    tareas_ejecutadas = Column(Integer, nullable=True, default=0)  # acumulado al último corte
+    periodo_corte = Column(String(20), nullable=True)  # ej. Dic 2025
+
     __table_args__ = (
         UniqueConstraint("tenant_id", "code", name="uq_tenant_project_code"),
     )
@@ -41,6 +52,7 @@ class Project(Base):
     components = relationship("ProjectComponent", back_populates="project", cascade="all, delete-orphan", order_by="ProjectComponent.order_index")
     baselines = relationship("ProjectBaseline", back_populates="project", cascade="all, delete-orphan", order_by="ProjectBaseline.version_number")
     reprogramming_requests = relationship("ReprogrammingRequest", back_populates="project", cascade="all, delete-orphan")
+    monthly_progress = relationship("ProjectMonthlyProgress", back_populates="project", cascade="all, delete-orphan")
 
 
 class ProjectComponent(Base):
@@ -106,3 +118,23 @@ class ActivityPlannedPeriod(Base):
     # Relationships
     activity = relationship("ProjectActivity", back_populates="planned_periods")
 
+
+
+class ProjectMonthlyProgress(Base):
+    """Programado vs ejecutado de un mes (valores del mes, no acumulados). El corte acumula hasta el periodo elegido."""
+    __tablename__ = "project_monthly_progress"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id = Column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    periodo = Column(String(7), nullable=False)  # AAAA-MM
+    fin_programado = Column(Numeric(16, 2), nullable=False, default=0)
+    fin_ejecutado = Column(Numeric(16, 2), nullable=False, default=0)
+    tareas_programadas = Column(Integer, nullable=False, default=0)
+    tareas_ejecutadas = Column(Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        UniqueConstraint("project_id", "periodo", name="uq_project_monthly_periodo"),
+    )
+
+    project = relationship("Project", back_populates="monthly_progress")

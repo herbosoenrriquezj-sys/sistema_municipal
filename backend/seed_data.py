@@ -1,3 +1,4 @@
+import random
 import uuid
 from datetime import date, datetime, timezone
 from app.core.database import SessionLocal, engine, Base
@@ -6,11 +7,11 @@ from app.core.security import get_password_hash
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.models.strategic import StrategicArea, StrategicObjective, Indicator
-from app.models.project import Project, ProjectComponent, ProjectActivity, ActivityPlannedPeriod
+from app.models.project import Project, ProjectComponent, ProjectActivity, ActivityPlannedPeriod, ProjectMonthlyProgress
 from app.models.tracking import ActivityProgressReport, ProgressEvidence
 from app.models.change_control import ProjectBaseline
 
-def seed():
+def seed_legacy():
     print("Iniciando creación de tablas y datos semilla para el SGP Municipal...")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -355,6 +356,239 @@ def seed():
     finally:
         db.close()
 
+
+# =====================================================================================
+#  SIGEM · GAM de Yamparáez · Gestión 2025
+# =====================================================================================
+SIGEM_PASSWORD = "sigem2025"  # prototipo: en producción el administrador asigna contraseñas personales
+
+DIR_DPDH = "Planificación y Des. Humano"
+DIR_DPRN = "Des. Productivo y RRNN"
+DIR_DOP = "Obras Públicas y Servicios"
+DIR_DAF = "Administrativa Financiera"
+
+# (username, nombre completo, rol, dirección, cargo)
+SIGEM_USERS = [
+    ("alcalde", "Alcalde Municipal", "alcalde", None, "Alcalde Municipal"),
+    ("secretario", "Secretario Municipal", "secretario", None, "Secretario Municipal"),
+    ("planificacion", "Planificación (administrador)", "admin", DIR_DPDH, "Planificación"),
+    ("dir.dpdh", f"Director · {DIR_DPDH}", "director", DIR_DPDH, f"Director {DIR_DPDH}"),
+    ("dir.dprn", f"Director · {DIR_DPRN}", "director", DIR_DPRN, f"Director {DIR_DPRN}"),
+    ("dir.dop", f"Director · {DIR_DOP}", "director", DIR_DOP, f"Director {DIR_DOP}"),
+    ("dir.daf", f"Director · {DIR_DAF}", "director", DIR_DAF, f"Director {DIR_DAF}"),
+    ("op.defensoria", "Resp. Defensoría de la Niñez y SLIM", "tecnico", DIR_DPDH, "Resp. Defensoría de la Niñez y SLIM"),
+    ("op.trabsoc", "Resp. Trabajo Social, Género y Discapacidad", "tecnico", DIR_DPDH, "Resp. Trabajo Social, Género y Discapacidad"),
+    ("op.educacion", "Responsable de Educación", "tecnico", DIR_DPDH, "Responsable de Educación"),
+    ("op.psico", "Técnico Psicología (GAIES)", "tecnico", DIR_DPDH, "Técnico Psicología (GAIES)"),
+    ("op.salud", "Resp. Salud (por designar)", "tecnico", DIR_DPDH, "Resp. Salud (por designar)"),
+    ("op.del", "Resp. DEL Medio Ambiente y Madre Tierra", "tecnico", DIR_DPRN, "Resp. DEL Medio Ambiente y Madre Tierra"),
+    ("op.prod", "Téc. Coord. Programas y Proy. Productivos", "tecnico", DIR_DPRN, "Téc. Coord. Programas y Proy. Productivos"),
+    ("op.obras", "Resp. Obras Públicas Urbana y Rural", "tecnico", DIR_DOP, "Resp. Obras Públicas Urbana y Rural"),
+    ("op.contabilidad", "Resp. Contabilidad", "tecnico", DIR_DAF, "Resp. Contabilidad"),
+]
+
+COMUNIDADES = ["YAMPARAEZ", "MOLLE PUNKU", "BARRIO AMERICA", "CHAUNACA", "ALCANTARI", "CANDELARIA", "TOMINA PAMPA",
+               "PUJYUNI", "CHULLCHUTA", "LAJASTAMBO", "SAN JUAN", "LA FLORIDA", "HUATA", "CHARCAS"]
+
+# cod, nombre, tipo ("fun" = partidas de funcionamiento, "inv" = proyecto de inversión),
+# fijos [(codigo|None, nombre, vigente, índice fin, índice físico|None, responsable, tareas|None)],
+# n_extra, total nominal extras, índice base, dispersión, plantillas [(texto con {c}, responsable)]
+APERTURAS = [
+    dict(cod="000", nombre="Funcionamiento Ejecutivo", tipo="fun", n=0, total=0, p=0, sp=0, tpl=[],
+         fijos=[("000-0000-001", "GASTOS DE FUNCIONAMIENTO EJECUTIVO MUNICIPAL", 1148430, .993, .75, "op.contabilidad", 4)]),
+    dict(cod="001", nombre="Funcionamiento Concejo", tipo="fun", n=0, total=0, p=0, sp=0, tpl=[],
+         fijos=[("001-0000-001", "GASTOS DE FUNCIONAMIENTO CONCEJO MUNICIPAL", 521255, .999, .75, "op.contabilidad", 4)]),
+    dict(cod="097", nombre="Partidas no asignables", tipo="fun", n=0, total=0, p=0, sp=0, tpl=[],
+         fijos=[("097-0000-001", "PARTIDAS NO ASIGNABLES A PROGRAMAS", 73870, 0.0, 0.0, "op.contabilidad", 4)]),
+    dict(cod="099", nombre="Deuda / Crédito FNDR", tipo="fun", n=0, total=0, p=0, sp=0, tpl=[],
+         fijos=[("099-0000-003", "CREDITO FNDR", 930576, 1.0, .75, "op.contabilidad", 4)]),
+    dict(cod="100", nombre="Sanidad Animal", tipo="fun", n=2, total=140000, p=.97, sp=.04,
+         fijos=[("100-0000-001", "PROGRAMA SANIDAD ANIMAL (FIEBRE AFTOSA)", 8227, 1.0, 1.0, "op.prod", 4)],
+         tpl=[("CAMPAÑA DE VACUNACION Y DESPARASITACION - {c}", "op.prod"), ("CONTROL SANITARIO DE HATOS GANADEROS - {c}", "op.prod")]),
+    dict(cod="110", nombre="Saneamiento Básico", tipo="inv", n=5, total=1350000, p=.30, sp=.12,
+         fijos=[(None, "CONST. SISTEMA DE ALCANTARILLADO SANITARIO BARRIO AMERICA POBLADO DE YAMPARAEZ", 454976, .214, .206, "op.obras", 9)],
+         tpl=[("CONST. SISTEMA DE AGUA POTABLE {c}", "op.obras"), ("AMPLIACION RED DE ALCANTARILLADO {c}", "op.obras"),
+              ("MEJ. SISTEMA DE AGUA POTABLE COMUNIDAD {c}", "op.obras")]),
+    dict(cod="120", nombre="Vialidad y Caminos", tipo="inv", n=5, total=1600000, p=.55, sp=.2,
+         fijos=[], tpl=[("MEJ. CAMINO VECINAL TRAMO {c}", "op.obras"), ("CONST. PUENTE VEHICULAR {c}", "op.obras"),
+                        ("EMPEDRADO DE CALLES BARRIO {c}", "op.obras")]),
+    dict(cod="130", nombre="Riego y Recursos Hídricos", tipo="inv", n=5, total=900000, p=.80, sp=.15,
+         fijos=[], tpl=[("CONST. SISTEMA DE MICRORIEGO {c}", "op.prod"), ("CONST. ATAJADO COMUNITARIO {c}", "op.prod"),
+                        ("MEJ. CANAL DE RIEGO {c}", "op.prod")]),
+    dict(cod="140", nombre="Medio Ambiente y Madre Tierra", tipo="fun", n=5, total=400000, p=.90, sp=.1,
+         fijos=[], tpl=[("FORESTACION Y REFORESTACION {c}", "op.del"), ("GESTION INTEGRAL DE RESIDUOS SOLIDOS {c}", "op.del"),
+                        ("PROTECCION DE CUENCAS RIO {c}", "op.del")]),
+    dict(cod="210", nombre="Educación", tipo="inv", n=16, total=2660000, p=.83, sp=.14,
+         fijos=[(None, "CONST. UNIDAD EDUCATIVA ZACARIAS MACY DE MOLLE PUNKU - YAMPARAEZ", 2320085, 0.0, 0.0, "op.obras", 6)],
+         tpl=[("DESAYUNO ESCOLAR - UNIDAD EDUCATIVA {c}", "op.educacion"), ("MANT. Y EQUIP. UNIDAD EDUCATIVA {c}", "op.educacion"),
+              ("TRANSPORTE ESCOLAR RURAL {c}", "op.educacion"), ("EQUIPAMIENTO DE LABORATORIOS UE {c}", "op.educacion")]),
+    dict(cod="220", nombre="Deporte", tipo="fun", n=4, total=330000, p=1.0, sp=0.0,
+         fijos=[], tpl=[("MANT. DE INFRAESTRUCTURA DEPORTIVA {c}", "op.educacion"), ("CAMPEONATOS Y JUEGOS MUNICIPALES {c}", "op.educacion")]),
+    dict(cod="230", nombre="Cultura", tipo="fun", n=1, total=330000, p=.996, sp=0.0,
+         fijos=[], tpl=[("FOMENTO A LA CULTURA Y TRADICIONES {c}", "op.educacion")]),
+    dict(cod="240", nombre="Turismo", tipo="fun", n=3, total=380000, p=.85, sp=.1,
+         fijos=[], tpl=[("PROMOCION TURISTICA RUTA DEL VINO Y {c}", "op.prod"), ("SENALIZACION TURISTICA {c}", "op.prod")]),
+    dict(cod="250", nombre="Trabajo Social, Género y Discapacidad", tipo="fun", n=12, total=3200000, p=.92, sp=.1,
+         fijos=[("250-0000-088", "Renta Dignidad", 729189, .689, .693, "op.trabsoc", 5)],
+         tpl=[("ATENCION A PERSONAS CON DISCAPACIDAD {c}", "op.trabsoc"), ("PROGRAMA DE PREVENCION DE VIOLENCIA {c}", "op.trabsoc"),
+              ("APOYO A ADULTOS MAYORES {c}", "op.trabsoc")]),
+    dict(cod="260", nombre="Salud", tipo="fun", n=23, total=4400000, p=.945, sp=.07,
+         fijos=[], tpl=[("SEGURO UNIVERSAL DE SALUD {c}", "op.salud"), ("COMPRA DE MEDICAMENTOS E INSUMOS {c}", "op.salud"),
+                        ("MANT. DE CENTRO DE SALUD {c}", "op.salud"), ("CAMPAÑA DE PREVENCION Y VACUNACION {c}", "op.salud")]),
+    dict(cod="270", nombre="Defensoría de la Niñez y SLIM", tipo="fun", n=4, total=600000, p=.92, sp=.06,
+         fijos=[], tpl=[("FUNCIONAMIENTO DEFENSORIA DE LA NIÑEZ {c}", "op.defensoria"), ("SERVICIO LEGAL INTEGRAL MUNICIPAL {c}", "op.defensoria")]),
+    dict(cod="280", nombre="Psicología y Prevención (GAIES)", tipo="fun", n=3, total=350000, p=.88, sp=.08,
+         fijos=[], tpl=[("ATENCION PSICOLOGICA Y PREVENCION {c}", "op.psico")]),
+    dict(cod="350", nombre="Desarrollo Productivo", tipo="inv", n=11, total=2000000, p=.70, sp=.18,
+         fijos=[(None, "CONST. Y EQUIP. PLANTA TRANSF. DE GRANOS Y CEREALES DE ALIMENTOS BALANCEADOS MUNIC. YAMPARAEZ (YAMPARAEZ)", 4775119, .599, .611, "op.prod", 6)],
+         tpl=[("FOMENTO A LA PRODUCCION AGROPECUARIA {c}", "op.prod"), ("CONST. CENTRO DE ACOPIO {c}", "op.prod"),
+              ("DOTACION DE SEMILLAS Y HERRAMIENTAS {c}", "op.prod")]),
+]
+VIGENTE_TOTAL = 18585860
+
+
+def _pesos_mensuales(rng, tipo):
+    """Pesos de programación para los 12 meses: planos (funcionamiento) o curva S (inversión)."""
+    if tipo == "fun":
+        return [1.0] * 12
+    ini = rng.randint(1, 4)
+    fin = rng.randint(8, 12)
+    pesos = [0.0] * 12
+    n = fin - ini + 1
+    for k in range(n):
+        x = (k + 0.5) / n
+        pesos[ini - 1 + k] = 0.35 + (1 - abs(2 * x - 1)) ** 1.2
+    return pesos
+
+
+def _construir_items(rng):
+    """Genera los 108 ítems (proyectos y actividades) con montos escalados al vigente total."""
+    items, fijos_total = [], 0
+    for ap in APERTURAS:
+        for (codigo, nombre, vig, p, q, resp, nt) in ap["fijos"]:
+            items.append(dict(ap=ap, codigo=codigo, nombre=nombre, vigente=vig, p=p, q=q, resp=resp, tareas=nt, fijo=True))
+            fijos_total += vig
+        n = ap["n"]
+        if n:
+            pesos = [rng.uniform(0.5, 1.8) for _ in range(n)]
+            for i in range(n):
+                tpl, resp = ap["tpl"][i % len(ap["tpl"])]
+                nombre = tpl.format(c=COMUNIDADES[(i * 3 + int(ap["cod"])) % len(COMUNIDADES)])
+                p = max(0.0, min(1.0, ap["p"] + rng.uniform(-ap["sp"], ap["sp"])))
+                q = max(0.0, min(1.0, p - 0.03 + rng.uniform(-0.08, 0.08))) if p < 1.0 else 1.0
+                items.append(dict(ap=ap, codigo=None, nombre=nombre, vigente=ap["total"] * pesos[i] / sum(pesos),
+                                  p=p, q=q, resp=resp, tareas=4 if ap["tipo"] == "fun" and ap["cod"] in ("000", "001", "097", "099") else rng.randint(4, 8), fijo=False))
+    # nombres únicos
+    vistos = {}
+    for it in items:
+        vistos[it["nombre"]] = vistos.get(it["nombre"], 0) + 1
+        if vistos[it["nombre"]] > 1:
+            it["nombre"] += f" - ETAPA {vistos[it['nombre']]}"
+    # escalar los montos generados para que el vigente total sea Bs 18.585.860
+    gen = [it for it in items if not it["fijo"]]
+    nominal = sum(it["vigente"] for it in gen)
+    objetivo = VIGENTE_TOTAL - fijos_total
+    for it in gen:
+        it["vigente"] = round(it["vigente"] * objetivo / nominal)
+    resto = VIGENTE_TOTAL - sum(it["vigente"] for it in items)
+    max(gen, key=lambda it: it["vigente"])["vigente"] += resto
+    return items
+
+
+def seed_sigem():
+    print("Iniciando datos semilla SIGEM · GAM de Yamparáez · Gestión 2025...")
+    Base.metadata.create_all(bind=engine)
+    from app.core.database import ensure_columns
+    from app.models.strategic import StrategicArea
+    ensure_columns()
+    db = SessionLocal()
+    rng = random.Random(2025)
+    try:
+        tenant = db.query(Tenant).filter(Tenant.code == "MUN-YAMPARAEZ").first()
+        if tenant:
+            print("SIGEM ya está cargado.")
+            return
+        tenant = Tenant(
+            code="MUN-YAMPARAEZ", name="Gobierno Autónomo Municipal de Yamparáez", department_state="Chuquisaca",
+            country="Bolivia", slug="yamparaez", subscription_tier="enterprise",
+            settings_json={"threshold_green": 85.0, "threshold_yellow": 70.0, "gestion": 2025},
+        )
+        db.add(tenant)
+        db.flush()
+
+        pw_hash = get_password_hash(SIGEM_PASSWORD)
+        users = {}
+        for username, full_name, role, direccion, cargo in SIGEM_USERS:
+            u = User(tenant_id=tenant.id, username=username, email=f"{username}@yamparaez.gob.bo",
+                     password_hash=pw_hash, full_name=full_name, role=role, direccion=direccion, cargo=cargo)
+            db.add(u)
+            users[username] = u
+        db.flush()
+
+        areas = {}
+        for i, ap in enumerate(APERTURAS, start=1):
+            a = StrategicArea(tenant_id=tenant.id, code=f"AP-{ap['cod']}", name=f"{ap['cod']} · {ap['nombre']}",
+                              description="Apertura programática", weight_percentage=round(100.0 / len(APERTURAS), 2), order_index=i)
+            db.add(a)
+            areas[ap["cod"]] = a
+        db.flush()
+
+        items = _construir_items(rng)
+        seq = {}
+        for it in items:
+            ap, resp = it["ap"], users[it["resp"]]
+            if it["codigo"]:
+                codigo = it["codigo"]
+            elif ap["tipo"] == "fun":
+                seq[ap["cod"]] = seq.get(ap["cod"], len(ap["fijos"])) + 1
+                codigo = f"{ap['cod']}-0000-{seq[ap['cod']]:03d}"
+            else:
+                codigo = f"{ap['cod']}-{rng.randint(10**8, 10**9 - 1):09d}00000-000"
+            it["codigo"] = codigo
+
+            vig, tareas = int(it["vigente"]), it["tareas"]
+            pesos = _pesos_mensuales(rng, ap["tipo"])
+            tot = sum(pesos)
+            acum_w, prev_fp, prev_fe, prev_tp, prev_te = 0.0, 0, 0, 0, 0
+            p = Project(
+                tenant_id=tenant.id, strategic_area_id=areas[ap["cod"]].id, responsible_id=resp.id,
+                code=codigo, codigo_sigep=codigo, name=it["nombre"], description=f"Partida {codigo} - {ap['nombre']}",
+                location_name="Municipio de Yamparáez", budget_allocated=vig, funding_source="SIGEP",
+                start_date_planned=date(2025, 1, 1), end_date_planned=date(2025, 12, 31), status="in_execution",
+                apertura_programatica=f"{ap['cod']} · {ap['nombre']}", direccion=resp.direccion,
+                responsable_cargo=resp.cargo, presupuesto_vigente=vig, tareas_programadas=tareas, periodo_corte="Dic 2025",
+            )
+            db.add(p)
+            db.flush()
+            fe_total = te_total = 0
+            for mes in range(12):
+                acum_w += pesos[mes]
+                fp_cum = vig if mes == 11 else round(vig * acum_w / tot)
+                tp_cum = tareas if mes == 11 else round(tareas * acum_w / tot)
+                fe_cum = round(fp_cum * it["p"])
+                te_cum = int(tp_cum * it["q"] + 0.5)
+                db.add(ProjectMonthlyProgress(
+                    tenant_id=tenant.id, project_id=p.id, periodo=f"2025-{mes + 1:02d}",
+                    fin_programado=fp_cum - prev_fp, fin_ejecutado=fe_cum - prev_fe,
+                    tareas_programadas=tp_cum - prev_tp, tareas_ejecutadas=te_cum - prev_te,
+                ))
+                prev_fp, prev_fe, prev_tp, prev_te = fp_cum, fe_cum, tp_cum, te_cum
+            p.presupuesto_ejecutado = prev_fe
+            p.tareas_ejecutadas = prev_te
+
+        db.commit()
+        print(f"Municipio: {tenant.name} | {len(items)} proyectos y actividades | vigente Bs {VIGENTE_TOTAL:,}")
+        print(f"Usuarios de prueba (contraseña '{SIGEM_PASSWORD}'): " + ", ".join(u[0] for u in SIGEM_USERS))
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def seed():
+    seed_sigem()
+
+
 if __name__ == "__main__":
     seed()
-

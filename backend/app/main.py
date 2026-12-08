@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
-from app.core.database import engine, Base, SessionLocal
+from app.core.database import engine, Base, SessionLocal, ensure_columns
 import app.models  # Carga todos los modelos para SQLAlchemy
 from app.models.tenant import Tenant
 
@@ -15,7 +15,7 @@ def ensure_seeded() -> None:
     """Si la base de datos está vacía (ej. primer despliegue en la nube), inserta datos semilla."""
     db = SessionLocal()
     try:
-        has_tenant = db.query(Tenant.id).first() is not None
+        has_tenant = db.query(Tenant.id).filter(Tenant.code == "MUN-YAMPARAEZ").first() is not None
     finally:
         db.close()
 
@@ -25,9 +25,9 @@ def ensure_seeded() -> None:
     backend_dir = str(Path(__file__).resolve().parents[1])
     if backend_dir not in sys.path:
         sys.path.insert(0, backend_dir)
-    from seed_data import seed
+    from seed_data import seed_sigem
 
-    seed()
+    seed_sigem()
 
 
 def resolve_frontend_dist() -> Path | None:
@@ -50,6 +50,7 @@ def resolve_frontend_dist() -> Path | None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_columns()
     if settings.AUTO_SEED:
         ensure_seeded()
     yield
@@ -78,7 +79,7 @@ if settings.CORS_ALLOW_ALL:
 app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Incluir Rutas de la API
-from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency
+from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem
 
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(strategic.router, prefix=settings.API_V1_STR)
@@ -86,6 +87,8 @@ app.include_router(projects.router, prefix=settings.API_V1_STR)
 app.include_router(tracking.router, prefix=settings.API_V1_STR)
 app.include_router(dashboard.router, prefix=settings.API_V1_STR)
 app.include_router(transparency.router, prefix=settings.API_V1_STR)
+app.include_router(users.router, prefix=settings.API_V1_STR)
+app.include_router(sigem.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", include_in_schema=False)
