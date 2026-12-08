@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import logo from '../../Images/sigem-logo.svg';
 import { LoginUser, Session, sigemApi, errorMessage } from '../../services/sigem';
 
 const GRUPOS = ['Autoridades', 'Directores', 'Operativos'];
@@ -35,12 +36,14 @@ export const LoginView: React.FC<{ onLogin: (s: Session) => void }> = ({ onLogin
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] flex flex-col">
-      <header className="bg-[#111111] text-white px-4 sm:px-6 py-4">
+      <header className="bg-[#111111] text-white px-4 sm:px-6 py-3 flex items-center">
+        <img src={logo} alt="SIGEM" className="h-9 w-9 mr-3" />
         <span className="font-extrabold text-xl tracking-tight">SIGEM</span>
         <span className="ml-2 text-sm text-[#BDBBB6]">GAM de Yamparáez · Gestión 2025</span>
       </header>
       <main className="flex-1 flex items-start sm:items-center justify-center p-4 sm:p-8">
         <form onSubmit={submit} className="w-full max-w-[26rem] bg-white rounded-xl border border-[#DAD7D1] p-5 sm:p-6 shadow-sm">
+          <img src={logo} alt="" aria-hidden="true" className="h-16 w-16 mb-3" />
           <h1 className="text-2xl font-extrabold text-[#111]">Ingreso al SIGEM</h1>
           <p className="mt-1 text-[0.95rem] leading-snug text-[#55534F]">
             Cada usuario ve solo lo que le corresponde por jerarquía: el operativo su información, el director su

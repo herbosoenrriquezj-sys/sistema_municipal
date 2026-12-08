@@ -1,4 +1,5 @@
 import React from 'react';
+import logo from '../../Images/sigem-logo.svg';
 import { Periodo, Session } from '../../services/sigem';
 
 export type Vista = 'tablero' | 'asignacion' | 'alertas';
@@ -32,7 +33,8 @@ export const SigemNavbar: React.FC<Props> = ({
 
   return (
     <header className="bg-[#111111] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-      <div className="whitespace-nowrap">
+      <div className="whitespace-nowrap flex items-center">
+        <img src={logo} alt="" aria-hidden="true" className="h-9 w-9 mr-2.5" />
         <span className="font-extrabold text-xl tracking-tight">SIGEM</span>
         <span className="ml-2 text-sm text-[#BDBBB6] hidden sm:inline">GAM de Yamparáez · Gestión 2025</span>
       </div>

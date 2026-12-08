@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8412a"/><stop offset="1" stop-color="#9e2412"/></linearGradient>
+    <linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd54a"/><stop offset="1" stop-color="#f0a500"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+  <!-- progress ring -->
+  <circle cx="256" cy="228" r="156" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="22"/>
+  <circle cx="256" cy="228" r="156" fill="none" stroke="url(#gd)" stroke-width="22" stroke-linecap="round" stroke-dasharray="735 980" transform="rotate(-90 256 228)"/>
+  <!-- star -->
+  <path d="M256 84 l9 19 21 3 -15 15 4 21 -19 -10 -19 10 4 -21 -15 -15 21 -3z" fill="url(#gd)"/>
+  <!-- pediment -->
+  <path d="M146 196 L256 146 L366 196 Z" fill="#ffffff"/>
+  <rect x="140" y="196" width="232" height="16" rx="3" fill="#ffffff"/>
+  <!-- columns as rising bars -->
+  <rect x="160" y="276" width="30" height="64" rx="4" fill="#ffffff"/>
+  <rect x="210" y="252" width="30" height="88" rx="4" fill="#ffffff"/>
+  <rect x="260" y="230" width="30" height="110" rx="4" fill="url(#gd)"/>
+  <rect x="310" y="222" width="30" height="118" rx="4" fill="url(#gd)"/>
+  <!-- base steps -->
+  <rect x="140" y="340" width="232" height="14" rx="3" fill="#ffffff"/>
+  <rect x="124" y="356" width="264" height="12" rx="3" fill="#ffffff" fill-opacity=".85"/>
+  <text x="256" y="452" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="78" fill="#ffffff" letter-spacing="4">SIGEM</text>
+</svg>
