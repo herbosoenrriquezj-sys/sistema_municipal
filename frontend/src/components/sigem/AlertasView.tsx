@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertasResp, ESTADO_COLOR, fmtNum } from '../../services/sigem';
 
 export const AlertasView: React.FC<{ data: AlertasResp }> = ({ data }) => (
-  <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+  <div className="max-w-[69rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
     <h1 className="text-2xl sm:text-4xl font-extrabold text-[#111] leading-tight">
       {data.total} {data.total === 1 ? 'proyecto o actividad con alertas' : 'proyectos y actividades con alertas'}
     </h1>

@@ -13,9 +13,15 @@ from app.models.tenant import Tenant
 
 def ensure_seeded() -> None:
     """Si la base de datos está vacía (ej. primer despliegue en la nube), inserta datos semilla."""
+    mode = (settings.SEED_MODE or "demo").strip().lower()
+    if mode == "none":
+        return
     db = SessionLocal()
     try:
-        has_tenant = db.query(Tenant.id).filter(Tenant.code == "MUN-YAMPARAEZ").first() is not None
+        if mode == "clean":
+            has_tenant = db.query(Tenant.id).first() is not None
+        else:
+            has_tenant = db.query(Tenant.id).filter(Tenant.code == "MUN-YAMPARAEZ").first() is not None
     finally:
         db.close()
 
@@ -25,9 +31,9 @@ def ensure_seeded() -> None:
     backend_dir = str(Path(__file__).resolve().parents[1])
     if backend_dir not in sys.path:
         sys.path.insert(0, backend_dir)
-    from seed_data import seed_sigem
+    from seed_data import seed_sigem, seed_clean
 
-    seed_sigem()
+    seed_clean() if mode == "clean" else seed_sigem()
 
 
 def resolve_frontend_dist() -> Path | None:

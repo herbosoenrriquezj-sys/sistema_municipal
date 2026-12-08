@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Dashboard, ESTADO_COLOR, ESTADO_LABEL, Estado, Grupo, fmtBs, fmtNum, fmtPct,
 } from '../../services/sigem';
-import { CurvaS, EstadoTag, Punto, Ring } from './ui';
+import { CountUp, CurvaS, EstadoTag, Punto, Ring } from './ui';
 
 export type Dimension = 'apertura' | 'direccion' | 'responsable';
 export interface FiltroTarjeta { dim: Dimension; clave: string }
@@ -22,14 +22,14 @@ interface Props {
   modoReunion: boolean;
 }
 
-const Bloque: React.FC<{ titulo: string; valor: string; l1: string; l2?: string; derecha?: boolean; color?: string }> = ({
+const Bloque: React.FC<{ titulo: string; valor: React.ReactNode; l1: string; l2?: string; derecha?: boolean; color?: string }> = ({
   titulo, valor, l1, l2, derecha, color,
 }) => (
   <div className={`min-w-0 ${derecha ? 'sm:text-right' : ''}`}>
     <div className={`flex items-center gap-1.5 text-sm font-semibold text-[#111] ${derecha ? 'sm:justify-end' : ''}`}>
       <span className="inline-block w-2.5 h-2.5" style={{ background: color || '#9B9893' }} /> {titulo}
     </div>
-    <div className="text-xl lg:text-2xl font-extrabold text-[#111] leading-tight mt-0.5">{valor}</div>
+    <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-[#111] leading-tight mt-0.5 whitespace-nowrap">{valor}</div>
     <div className="text-sm text-[#6B6964]">{l1}</div>
     {l2 && <div className="text-sm text-[#6B6964]">{l2}</div>}
   </div>
@@ -37,24 +37,24 @@ const Bloque: React.FC<{ titulo: string; valor: string; l1: string; l2?: string;
 
 const TarjetaAvance: React.FC<{
   titulo: string; pct: number | null; centro: string; centroLabel: string; estado: Estado;
-  izq: React.ReactNode; der: React.ReactNode; curva: React.ReactNode;
-}> = ({ titulo, pct, centro, centroLabel, estado, izq, der, curva }) => (
-  <section className="bg-white rounded-xl border border-[#E1DED8] p-4 sm:p-5">
+  izq: React.ReactNode; der: React.ReactNode; curva: React.ReactNode; delta?: React.ReactNode; retraso?: number;
+}> = ({ titulo, pct, centro, centroLabel, estado, izq, der, curva, delta, retraso = 0 }) => (
+  <section className="sigem-rise bg-white rounded-xl border border-[#E1DED8] p-4 sm:p-5" style={{ animationDelay: `${retraso}ms` }}>
     <h2 className="text-base font-bold text-[#111]">{titulo}</h2>
     <div className="mt-3 grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3">
       <div className="order-2 sm:order-1">{izq}</div>
       <Ring pct={pct} color={ESTADO_COLOR[estado]} value={centro} label={centroLabel}
         className="order-1 sm:order-2 col-span-2 sm:col-span-1 w-40 sm:w-44 lg:w-52 mx-auto" />
-      <div className="order-3 flex flex-col sm:items-end">{der}<div className="mt-1.5"><EstadoTag estado={estado} /></div></div>
+      <div className="order-3 flex flex-col sm:items-end">{der}<div className="mt-1.5"><EstadoTag estado={estado} /></div>{delta}</div>
     </div>
     <div className="mt-3">{curva}</div>
   </section>
 );
 
-const TarjetaGrupo: React.FC<{ g: Grupo; activo: boolean; onClick: () => void }> = ({ g, activo, onClick }) => (
+const TarjetaGrupo: React.FC<{ g: Grupo; activo: boolean; onClick: () => void; retraso: number }> = ({ g, activo, onClick, retraso }) => (
   <button
-    onClick={onClick} aria-pressed={activo}
-    className={`text-left bg-white rounded-xl border-2 p-4 transition-colors hover:border-[#111] ${activo ? 'border-[#111]' : 'border-[#E1DED8]'}`}
+    onClick={onClick} aria-pressed={activo} style={{ animationDelay: `${retraso}ms` }}
+    className={`sigem-rise text-left bg-white rounded-xl border-2 p-4 transition-colors hover:border-[#111] ${activo ? 'border-[#111]' : 'border-[#E1DED8]'}`}
   >
     <h3 className="font-bold text-[#111] leading-snug">{g.titulo}</h3>
     <p className="text-sm text-[#6B6964]">{g.tipo} · {g.n} {g.n === 1 ? 'ítem' : 'ítems'} · {fmtBs(g.vigente)}</p>
@@ -67,6 +67,26 @@ const TarjetaGrupo: React.FC<{ g: Grupo; activo: boolean; onClick: () => void }>
     </div>
   </button>
 );
+
+const Delta: React.FC<{ valor: number | null; unidad: string; ref_: string }> = ({ valor, unidad, ref_ }) => {
+  if (valor == null) return null;
+  const igual = Math.abs(valor) < 0.05;
+  const sube = valor > 0;
+  const txt = `${sube ? '+' : ''}${valor.toFixed(unidad === 'pts' ? 1 : 0).replace('.', ',')} ${unidad}`;
+  return (
+    <span className="mt-1 text-xs font-semibold" style={{ color: igual ? '#6B6964' : sube ? '#138A3E' : '#D9261C' }}
+      title={`Variación respecto a ${ref_}`}>
+      {igual ? '■' : sube ? '▲' : '▼'} {txt} <span className="font-normal text-[#6B6964]">vs {ref_}</span>
+    </span>
+  );
+};
+
+const descargar = (nombre: string, contenido: string, tipo: string) => {
+  const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre; a.click();
+  URL.revokeObjectURL(url);
+};
 
 export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, modoReunion }) => {
   const { resumen: r } = data;
@@ -83,36 +103,48 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
 
   const tab = TABS.find((t) => t.id === dim)!;
 
+  const exportarExcel = () => {
+    const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const cab = ['Código SIGEP', 'Proyecto o actividad', 'Apertura programática', 'Dirección', 'Responsable', 'Vigente (Bs)', 'Ejecutado (Bs)', '% financiero', 'Estado', 'Tareas ejecutadas', 'Tareas programadas a la fecha'];
+    const filasCsv = filas.map((p) => [p.codigo_sigep, p.nombre, p.apertura_programatica, p.direccion, p.responsable_cargo,
+      p.presupuesto_vigente, p.presupuesto_ejecutado, p.fin_indice, ESTADO_LABEL[p.estado_fin], p.tareas_ejecutadas, p.tareas_programadas_fecha]);
+    const csv = '\uFEFFsep=;\n' + [cab, ...filasCsv].map((f) => f.map(esc).join(';')).join('\n');
+    descargar(`SIGEM_proyectos_${data.corte}.csv`, csv, 'text/csv;charset=utf-8');
+  };
+
   return (
-    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <div className="max-w-[94rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       <h1 className="text-2xl sm:text-4xl font-extrabold text-[#111] leading-tight">
-        {data.usuario.etiqueta}: {fmtPct(r.fin.ejecutado_pct_vigente)} de ejecución financiera y{' '}
+        {filtro ? filtro.clave : data.usuario.etiqueta}: {fmtPct(r.fin.ejecutado_pct_vigente)} de ejecución financiera y{' '}
         {fmtNum(r.fisico.ejecutadas)} de {fmtNum(r.fisico.programadas_fecha)} tareas realizadas
       </h1>
+      <div className="no-print sm:float-right sm:ml-3 mt-2 sm:mt-1 flex flex-wrap gap-2">
+        <button onClick={() => window.print()} className="rounded-md border border-[#CFCCC6] bg-white hover:border-[#111] px-3 py-1.5 text-sm font-semibold">Exportar PDF</button>
+        <button onClick={exportarExcel} className="rounded-md border border-[#CFCCC6] bg-white hover:border-[#111] px-3 py-1.5 text-sm font-semibold">Exportar Excel</button>
+      </div>
       <p className="mt-1 text-sm sm:text-base text-[#6B6964]">
         Corte al {data.corte_label} · {r.n_proyectos} proyectos y actividades · vigente {fmtBs(r.vigente)}
       </p>
 
       {filtro && (
-        <p className="mt-3">
-          <button
-            onClick={() => onFiltro(null)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#111] text-white text-sm px-3 py-1"
-          >
-            Filtro: {filtro.clave} <span aria-hidden>✕</span><span className="sr-only">quitar filtro</span>
-          </button>
-        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border-2 border-[#F5B82E] bg-[#FFF7E0] px-3 py-2 text-sm text-[#111]">
+          <span>Mostrando solo <strong>{filtro.clave}</strong> (no es el total de {data.usuario.etiqueta}).</span>
+          <button onClick={() => onFiltro(null)}
+            className="ml-auto rounded-md bg-[#111] hover:bg-black text-white font-bold px-3 py-1.5">✕ Quitar filtro</button>
+        </div>
       )}
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <TarjetaAvance
           titulo="Avance financiero" pct={r.fin.ejecutado_pct_vigente} estado={r.fin.estado}
           centro={fmtPct(r.fin.ejecutado_pct_vigente)} centroLabel="del vigente"
-          izq={<Bloque titulo="Programado" valor={fmtBs(r.fin.programado)}
+          izq={<Bloque titulo="Programado" valor={<CountUp value={r.fin.programado} format={fmtBs} />}
             l1={`${fmtPct(r.fin.programado_pct_vigente)} del vigente`} l2={`Vigente ${fmtBs(r.vigente)}`} />}
-          der={<Bloque derecha color={ESTADO_COLOR[r.fin.estado]} titulo="Ejecutado" valor={fmtBs(r.fin.ejecutado)}
+          der={<Bloque derecha color={ESTADO_COLOR[r.fin.estado]} titulo="Ejecutado" valor={<CountUp value={r.fin.ejecutado} format={fmtBs} />}
             l1={`${fmtPct(r.fin.ejecutado_pct_vigente)} del vigente`} l2={`Índice ${fmtPct(r.fin.indice)}`} />}
           curva={<CurvaS data={data.curva_fin} />}
+          delta={data.anterior && <Delta ref_={data.anterior.corte_label}
+            valor={r.fin.ejecutado_pct_vigente != null && data.anterior.fin_ejecutado_pct_vigente != null ? r.fin.ejecutado_pct_vigente - data.anterior.fin_ejecutado_pct_vigente : null} unidad="pts" />}
         />
         <TarjetaAvance
           titulo="Avance físico (SGP)" pct={r.fisico.indice} estado={r.fisico.estado}
@@ -121,7 +153,8 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
             l1="programadas a la fecha" l2={`de ${fmtNum(r.fisico.programadas_gestion)} en la gestión · Avance prog. ${fmtPct(r.fisico.programado_pct_gestion)}`} />}
           der={<Bloque derecha color={ESTADO_COLOR[r.fisico.estado]} titulo="Ejecutado" valor={`${fmtNum(r.fisico.ejecutadas)} tareas`}
             l1="realizadas" l2={`Índice ${fmtPct(r.fisico.indice)}`} />}
-          curva={<CurvaS data={data.curva_fisico} />}
+          curva={<CurvaS data={data.curva_fisico} />} retraso={120}
+          delta={data.anterior && <Delta ref_={data.anterior.corte_label} valor={r.fisico.ejecutadas - data.anterior.fisico_ejecutadas} unidad="tareas" />}
         />
       </div>
 
@@ -140,10 +173,10 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
       </div>
       <p className="mt-2 text-sm text-[#6B6964]">Toque una tarjeta para filtrar todo el tablero{modoReunion ? '.' : ' y la tabla.'}</p>
 
-      <div className={`mt-3 grid gap-4 ${modoReunion ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'}`}>
-        {data.grupos[dim].map((g) => {
+      <div className={`mt-3 grid gap-4 ${modoReunion ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2 2xl:grid-cols-3'}`}>
+        {data.grupos[dim].map((g, i) => {
           const activo = filtro?.dim === dim && filtro.clave === g.clave;
-          return <TarjetaGrupo key={g.clave} g={g} activo={activo} onClick={() => onFiltro(activo ? null : { dim, clave: g.clave })} />;
+          return <TarjetaGrupo key={g.clave} g={g} activo={activo} retraso={Math.min(i, 10) * 50} onClick={() => onFiltro(activo ? null : { dim, clave: g.clave })} />;
         })}
         {data.grupos[dim].length === 0 && <p className="text-[#6B6964]">No hay datos para mostrar en este alcance.</p>}
       </div>

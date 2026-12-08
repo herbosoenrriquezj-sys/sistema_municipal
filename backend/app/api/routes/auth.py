@@ -3,7 +3,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, ROLES_REUNION
-from app.core.security import verify_password, create_access_token
+from pydantic import BaseModel
+from app.core.config import settings
+from app.core.security import verify_password, create_access_token, get_password_hash
 from app.models.user import User
 from app.schemas.auth import Token, UserResponse, LoginRequest
 
@@ -38,6 +40,7 @@ def _token_for(user: User) -> dict:
         "direccion": user.direccion,
         "cargo": user.cargo,
         "can_meeting_mode": user.role in ROLES_REUNION,
+        "must_change_password": bool(user.must_change_password),
     }
 
 
@@ -64,6 +67,39 @@ def login_json(request: LoginRequest, db: Session = Depends(get_db)):
     if not user or not verify_password(request.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos")
     return _token_for(user)
+
+
+class CambioPassword(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.get("/config")
+def config_publica(db: Session = Depends(get_db)):
+    """Identidad pública del municipio para login, barra superior y título."""
+    from app.models.tenant import Tenant
+    t = db.query(Tenant).order_by(Tenant.created_at).first()
+    nombre = settings.MUNICIPIO_NOMBRE
+    return {
+        "municipio": nombre,
+        "titulo": f"GAM de {nombre}",
+        "nombre_completo": t.name if t else f"Gobierno Autónomo Municipal de {nombre}",
+        "gestion": settings.GESTION,
+    }
+
+
+@router.post("/change-password")
+def cambiar_password(data: CambioPassword, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="La contraseña actual no es correcta.")
+    if len(data.new_password) < 8:
+        raise HTTPException(status_code=422, detail="La nueva contraseña debe tener al menos 8 caracteres.")
+    if data.new_password == data.current_password:
+        raise HTTPException(status_code=422, detail="La nueva contraseña debe ser distinta de la actual.")
+    user.password_hash = get_password_hash(data.new_password)
+    user.must_change_password = False
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/login-users")

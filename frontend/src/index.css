@@ -323,3 +323,79 @@ html.dark .leaflet-bar a:hover {
     color: #64748b !important;
   }
 }
+
+/* ===== Login SIGEM interactivo ===== */
+.login-gradient {
+  background: linear-gradient(125deg, #1a0505, #7f1410, #c0281c, #4a0d0b, #111111);
+  background-size: 300% 300%;
+  animation: loginShift 16s ease-in-out infinite;
+}
+.login-blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .55; }
+.login-blob-a { width: 26rem; height: 26rem; background: #f5b82e; top: -8rem; left: -6rem; animation: loginFloat 14s ease-in-out infinite; }
+.login-blob-b { width: 22rem; height: 22rem; background: #e0382a; bottom: -7rem; right: 20%; animation: loginFloat 18s ease-in-out infinite reverse; }
+.login-blob-c { width: 18rem; height: 18rem; background: #ff7a45; top: 35%; right: -5rem; opacity: .35; animation: loginFloat 22s ease-in-out infinite; }
+@keyframes loginShift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes loginFloat { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(40px,30px) scale(1.12); } }
+@keyframes loginShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@keyframes loginRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes loginSlide { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes loginPulse { 0% { box-shadow: 0 0 0 0 rgba(245,184,46,.55); } 100% { box-shadow: 0 0 0 18px rgba(245,184,46,0); } }
+@keyframes loginSpin { to { transform: rotate(360deg); } }
+.login-shake { animation: loginShake .45s ease-in-out; }
+.login-rise { animation: loginRise .6s cubic-bezier(.16,1,.3,1) both; }
+.login-slide { animation: loginSlide .3s cubic-bezier(.16,1,.3,1) both; }
+.login-pulse { animation: loginPulse 1.8s ease-out infinite; }
+.login-spin { animation: loginSpin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .login-gradient, .login-blob, .login-rise, .login-slide, .login-pulse { animation: none !important; }
+}
+
+/* ===== SIGEM: animaciones del tablero, impresión y modo oscuro ===== */
+@keyframes sigemRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.sigem-rise { animation: sigemRise .55s cubic-bezier(.16,1,.3,1) both; }
+.curva-ejec { stroke-dasharray: 600; stroke-dashoffset: 600; animation: sigemDraw 1.3s .2s ease-out forwards; }
+@keyframes sigemDraw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sigem-rise, .curva-ejec { animation: none !important; stroke-dashoffset: 0; } }
+
+@media print {
+  .no-print { display: none !important; }
+  body, .sigem-dark { background: #fff !important; }
+  .sigem-rise { animation: none !important; }
+  @page { margin: 12mm; }
+}
+
+@media screen {
+  .sigem-dark { background-color: #0d0d0f !important; color: #f1efea; color-scheme: dark; }
+  .sigem-dark .bg-white, .sigem-dark [class*="bg-[#FFFFFF]"] { background-color: #1a1a1d !important; }
+  .sigem-dark [class*="bg-[#F5F3EF]"] { background-color: #0d0d0f !important; }
+  .sigem-dark [class*="bg-[#ECE9E3]"], .sigem-dark [class*="bg-[#EFEDE8]"] { background-color: #2a2a2e !important; }
+  .sigem-dark [class*="bg-[#FFF7E0]"] { background-color: #3a2f10 !important; }
+  .sigem-dark [class*="bg-[#FBEDEC]"], .sigem-dark [class*="hover:bg-[#FBEDEC]"]:hover { background-color: #3a1614 !important; }
+  .sigem-dark [class*="hover:bg-[#F5F3EF]"]:hover { background-color: #26262a !important; }
+  .sigem-dark [class*="text-[#111]"], .sigem-dark [class*="text-[#111111]"] { color: #f1efea !important; }
+  .sigem-dark [class*="text-[#6B6964]"], .sigem-dark [class*="text-[#55534F]"], .sigem-dark [class*="text-[#5E5C58]"],
+  .sigem-dark [class*="text-[#8A8882]"], .sigem-dark [class*="text-[#7A7873]"] { color: #b4b1ab !important; }
+  .sigem-dark [class*="border-[#E1DED8]"], .sigem-dark [class*="border-[#DAD7D1]"], .sigem-dark [class*="border-[#CFCCC6]"],
+  .sigem-dark [class*="border-[#EEECE7]"] { border-color: #34343a !important; }
+  .sigem-dark [class*="border-[#111]"] { border-color: #f1efea !important; }
+  .sigem-dark [class*="bg-[#111]"] { background-color: #f1efea !important; color: #111 !important; }
+  .sigem-dark [class*="bg-[#111]"] * { color: inherit !important; }
+  .sigem-dark input, .sigem-dark select { background-color: #232327 !important; color: #f1efea !important; }
+  .sigem-dark svg text { fill: #b4b1ab; }
+  .sigem-dark svg [stroke="#111"] { stroke: #f1efea; }
+  .sigem-dark svg [fill="#111"] { fill: #f1efea; }
+  .sigem-dark svg [stroke="#CFCCC6"] { stroke: #3a3a40; }
+  .sigem-dark svg circle[stroke="#D9D7D3"] { stroke: #2e2e33; }
+  .sigem-dark thead tr, .sigem-dark tbody tr { border-color: #34343a !important; }
+  .sigem-dark header .bg-white { background-color: #1a1a1d !important; }
+}
+
+/* ===== Escala por tamaño de pantalla (celular, tablet, PC, TV): todo el diseño usa rem ===== */
+html { -webkit-text-size-adjust: 100%; }
+@media (min-width: 1920px) { html { font-size: 112.5%; } }
+@media (min-width: 2560px) { html { font-size: 150%; } }
+@media (min-width: 3440px) { html { font-size: 200%; } }
+html.sigem-reunion { font-size: 125%; }
+@media (min-width: 1920px) { html.sigem-reunion { font-size: 140%; } }
+@media (min-width: 2560px) { html.sigem-reunion { font-size: 187%; } }
+@media (min-width: 3440px) { html.sigem-reunion { font-size: 250%; } }

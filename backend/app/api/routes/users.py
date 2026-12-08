@@ -51,6 +51,11 @@ def _out(db: Session, u: User) -> UserOut:
     return out
 
 
+def _dominio() -> str:
+    from app.core.config import settings
+    return f"{settings.MUNICIPIO_NOMBRE.lower().replace(' ', '')}.gob.bo".translate(str.maketrans("áéíóúñ", "aeioun"))
+
+
 def _validar_password(pw: str) -> None:
     if len(pw or "") < 6:
         raise HTTPException(status_code=422, detail="La contraseña debe tener al menos 6 caracteres.")
@@ -78,13 +83,13 @@ def crear_usuario(data: UserCreate, db: Session = Depends(get_db), admin: User =
         raise HTTPException(status_code=422, detail="Directores y operativos requieren una dirección.")
     if db.query(User).filter(User.username == username).first():
         raise HTTPException(status_code=409, detail="Ya existe un usuario con ese nombre de usuario.")
-    email = (data.email or f"{username}@yamparaez.gob.bo").strip()
+    email = (data.email or f"{username}@{_dominio()}").strip()
     if db.query(User).filter(User.tenant_id == admin.tenant_id, User.email == email).first():
         raise HTTPException(status_code=409, detail="Ya existe un usuario con ese correo.")
     user = User(
         tenant_id=admin.tenant_id, username=username, email=email,
         password_hash=get_password_hash(data.password), full_name=data.full_name.strip(),
-        role=data.role, direccion=data.direccion, cargo=data.cargo,
+        role=data.role, direccion=data.direccion, cargo=data.cargo, must_change_password=True,
     )
     db.add(user)
     db.commit()
@@ -106,6 +111,7 @@ def actualizar_usuario(user_id: str, data: UserUpdate, db: Session = Depends(get
     if data.password:
         _validar_password(data.password)
         user.password_hash = get_password_hash(data.password)
+        user.must_change_password = user.id != admin.id
     for campo in ("full_name", "direccion", "cargo", "is_active"):
         valor = getattr(data, campo)
         if valor is not None:

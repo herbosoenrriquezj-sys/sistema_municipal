@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", ".env.local", "../.env.local"),  # .env.local lo genera `neon deploy` (DATABASE_URL de Neon)
         env_ignore_empty=True,
         extra="ignore",
     )
@@ -21,6 +21,14 @@ class Settings(BaseSettings):
     AUTO_SEED: bool = True
     FRONTEND_DIST_DIR: str = ""
     CORS_ALLOW_ALL: bool = True
+
+    # --- Identidad del municipio (una instancia por municipio) ---
+    MUNICIPIO_NOMBRE: str = "Yamparáez"      # ej. "Yotala"
+    MUNICIPIO_DEPARTAMENTO: str = "Chuquisaca"
+    GESTION: int = 2025
+    SEED_MODE: str = "demo"                  # demo = datos de ejemplo de Yamparáez | clean = solo administrador
+    ADMIN_USERNAME: str = "planificacion"
+    ADMIN_PASSWORD: str = ""                 # vacío = se genera una y se imprime en el log
 
     BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:5173",

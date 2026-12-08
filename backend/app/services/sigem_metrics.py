@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.models.project import Project, ProjectMonthlyProgress
 
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-GESTION = 2025
+from app.core.config import settings
+GESTION = settings.GESTION
 UMBRAL_RUTA = 85.0
 UMBRAL_RIESGO = 70.0
 

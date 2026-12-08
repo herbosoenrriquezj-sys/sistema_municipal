@@ -14,3 +14,57 @@ services:
         value: "true"
       - key: FRONTEND_DIST_DIR
         value: /app/frontend_dist
+
+  # ---- Instancias por municipio (instalación limpia + PostgreSQL en Neon) ----
+  # En Render, pegue en DATABASE_URL la cadena de conexión de Neon de cada municipio.
+  - type: web
+    name: sigem-yotala
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MUNICIPIO_NOMBRE
+        value: Yotala
+      - key: GESTION
+        value: "2026"
+      - key: SEED_MODE
+        value: clean
+      - key: AUTO_SEED
+        value: "true"
+      - key: CORS_ALLOW_ALL
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend_dist
+
+  - type: web
+    name: sigem-yamparaez
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MUNICIPIO_NOMBRE
+        value: Yamparáez
+      - key: GESTION
+        value: "2025"
+      - key: SEED_MODE
+        value: demo
+      - key: AUTO_SEED
+        value: "true"
+      - key: CORS_ALLOW_ALL
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend_dist

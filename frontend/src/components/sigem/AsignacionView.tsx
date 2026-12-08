@@ -9,14 +9,13 @@ const ROLES: { value: Rol; label: string }[] = [
   { value: 'tecnico', label: 'Operativo (responsable)' },
 ];
 const rolLabel = (r: Rol) => ROLES.find((x) => x.value === r)?.label ?? r;
-const DIRECCIONES = ['Planificación y Des. Humano', 'Des. Productivo y RRNN', 'Obras Públicas y Servicios', 'Administrativa Financiera'];
 
 const campo = 'w-full rounded-md border border-[#CFCCC6] bg-white px-3 py-2 focus:outline-none focus:border-[#B3261E] focus:ring-2 focus:ring-[#B3261E]/30';
 
 interface Form { id?: string; username: string; full_name: string; role: Rol; direccion: string; cargo: string; password: string; is_active: boolean }
-const VACIO: Form = { username: '', full_name: '', role: 'tecnico', direccion: DIRECCIONES[0], cargo: '', password: '', is_active: true };
+const VACIO: Form = { username: '', full_name: '', role: 'tecnico', direccion: '', cargo: '', password: '', is_active: true };
 
-const UsuarioDialog: React.FC<{ inicial: Form; onClose: () => void; onSaved: () => void }> = ({ inicial, onClose, onSaved }) => {
+const UsuarioDialog: React.FC<{ inicial: Form; direcciones: string[]; onClose: () => void; onSaved: () => void }> = ({ inicial, direcciones, onClose, onSaved }) => {
   const [f, setF] = useState<Form>(inicial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -63,9 +62,9 @@ const UsuarioDialog: React.FC<{ inicial: Form; onClose: () => void; onSaved: () 
         </label>
         {requiereDireccion && (
           <label className="block text-sm text-[#55534F]">Dirección
-            <select className={`${campo} mt-1`} value={f.direccion} onChange={(e) => setF({ ...f, direccion: e.target.value })}>
-              {DIRECCIONES.map((d) => <option key={d}>{d}</option>)}
-            </select>
+            <input className={`${campo} mt-1`} list="sigem-direcciones" value={f.direccion} required
+              placeholder="Ej. Obras Públicas" onChange={(e) => setF({ ...f, direccion: e.target.value })} />
+            <datalist id="sigem-direcciones">{direcciones.map((d) => <option key={d} value={d} />)}</datalist>
           </label>
         )}
         <label className="block text-sm text-[#55534F]">Cargo (nombre del responsable en el tablero)
@@ -92,8 +91,57 @@ const UsuarioDialog: React.FC<{ inicial: Form; onClose: () => void; onSaved: () 
   );
 };
 
+const ImportarExcel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [ok, setOk] = useState('');
+  const [errores, setErrores] = useState<string[]>([]);
+
+  const enviar = async () => {
+    if (!archivo) return;
+    setCargando(true); setOk(''); setErrores([]);
+    try {
+      const r = await sigemApi.importar(archivo);
+      setOk(`Listo: ${r.creados} proyectos nuevos y ${r.actualizados} actualizados (${r.total} en total).`);
+      setArchivo(null);
+      onDone();
+    } catch (e: any) {
+      const d = e?.response?.data?.detail;
+      if (d && Array.isArray(d.errores)) setErrores(d.errores);
+      else setErrores([errorMessage(e, 'No se pudo importar el archivo.')]);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 bg-white rounded-xl border border-[#E1DED8] p-4 sm:p-6 max-w-3xl">
+      <h2 className="text-lg font-extrabold">Cargar proyectos y avance mensual</h2>
+      <ol className="mt-2 list-decimal pl-5 text-sm text-[#55534F] space-y-1">
+        <li>Descargue la plantilla y llénela (una fila por proyecto y por mes; vea la hoja Instrucciones).</li>
+        <li>Cree antes los usuarios responsables en la pestaña "Usuarios y roles".</li>
+        <li>Suba el archivo. Si algo falla, no se guarda nada y se indican las filas con error.</li>
+      </ol>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button onClick={() => sigemApi.descargarPlantilla().catch((e) => setErrores([errorMessage(e)]))}
+          className="rounded-md border border-[#111] px-4 py-2 text-sm font-bold hover:bg-[#F5F3EF]">Descargar plantilla</button>
+        <input type="file" accept=".xlsx" onChange={(e) => { setArchivo(e.target.files?.[0] ?? null); setOk(''); setErrores([]); }}
+          className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[#EFEDE8] file:px-3 file:py-2 file:font-semibold" />
+        <button disabled={!archivo || cargando} onClick={enviar}
+          className="rounded-md bg-[#111] text-white px-4 py-2 text-sm font-bold disabled:opacity-50">{cargando ? 'Importando…' : 'Importar'}</button>
+      </div>
+      {ok && <p role="status" className="mt-4 text-sm font-semibold text-[#138A3E]">{ok}</p>}
+      {errores.length > 0 && (
+        <ul role="alert" className="mt-4 list-disc pl-5 text-sm text-[#B3261E] space-y-0.5 max-h-60 overflow-y-auto">
+          {errores.map((e, i) => <li key={i}>{e}</li>)}
+        </ul>
+      )}
+    </section>
+  );
+};
+
 export const AsignacionView: React.FC = () => {
-  const [seccion, setSeccion] = useState<'usuarios' | 'responsables'>('usuarios');
+  const [seccion, setSeccion] = useState<'usuarios' | 'responsables' | 'importar'>('usuarios');
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
   const [asig, setAsig] = useState<AsignacionResp | null>(null);
   const [error, setError] = useState('');
@@ -129,12 +177,12 @@ export const AsignacionView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-[1300px] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <div className="max-w-[81rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">Asignación</h1>
       <p className="mt-1 text-sm sm:text-base text-[#6B6964]">Usuarios, roles, contraseñas personales y responsables de cada proyecto.</p>
 
       <div className="mt-4 flex gap-2">
-        {([['usuarios', 'Usuarios y roles'], ['responsables', 'Responsables de proyectos']] as const).map(([id, label]) => (
+        {([['usuarios', 'Usuarios y roles'], ['responsables', 'Responsables de proyectos'], ['importar', 'Importar desde Excel']] as const).map(([id, label]) => (
           <button key={id} onClick={() => { setSeccion(id); setAviso(''); }}
             className={`rounded-md px-3.5 py-2 text-sm font-semibold border ${seccion === id ? 'bg-[#111] text-white border-[#111]' : 'bg-white border-[#DAD7D1]'}`}>
             {label}
@@ -144,6 +192,8 @@ export const AsignacionView: React.FC = () => {
 
       {error && <p role="alert" className="mt-3 text-sm font-medium text-[#B3261E]">{error}</p>}
       {aviso && <p role="status" className="mt-3 text-sm font-medium text-[#138A3E]">{aviso}</p>}
+
+      {seccion === 'importar' && <ImportarExcel onDone={cargar} />}
 
       {seccion === 'usuarios' && (
         <section className="mt-4">
@@ -167,7 +217,7 @@ export const AsignacionView: React.FC = () => {
                     <td className="px-3 py-2.5 text-right">
                       <button className="underline font-semibold" onClick={() => setDialogo({
                         id: u.id, username: u.username ?? '', full_name: u.full_name, role: u.role,
-                        direccion: u.direccion ?? DIRECCIONES[0], cargo: u.cargo ?? '', password: '', is_active: u.is_active,
+                        direccion: u.direccion ?? '', cargo: u.cargo ?? '', password: '', is_active: u.is_active,
                       })}>Editar</button>
                     </td>
                   </tr>
@@ -211,7 +261,7 @@ export const AsignacionView: React.FC = () => {
         </section>
       )}
 
-      {dialogo && <UsuarioDialog inicial={dialogo} onClose={() => setDialogo(null)}
+      {dialogo && <UsuarioDialog inicial={dialogo} direcciones={Array.from(new Set(usuarios.map((u) => u.direccion).filter((d): d is string => !!d)))} onClose={() => setDialogo(null)}
         onSaved={() => { setDialogo(null); setAviso('Usuario guardado.'); cargar(); }} />}
     </div>
   );

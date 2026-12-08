@@ -14,7 +14,10 @@ export interface Session {
   direccion: string | null;
   cargo: string | null;
   can_meeting_mode: boolean;
+  must_change_password: boolean;
 }
+
+export interface Config { municipio: string; titulo: string; nombre_completo: string; gestion: number }
 
 export interface LoginUser { username: string; label: string; role: Rol; grupo: string }
 export interface Periodo { value: string; label: string }
@@ -61,6 +64,8 @@ export interface Dashboard {
     fin: { programado: number; ejecutado: number; programado_pct_vigente: number | null; ejecutado_pct_vigente: number | null; indice: number | null; estado: Estado };
     fisico: { programadas_fecha: number; programadas_gestion: number; ejecutadas: number; programado_pct_gestion: number | null; ejecutado_pct_programado: number | null; indice: number | null; estado: Estado };
   };
+  anterior: { corte: string; corte_label: string; fin_ejecutado_pct_vigente: number | null; fisico_ejecutadas: number } | null;
+  alertas_resumen: { total: number; criticas: number };
   curva_fin: PuntoCurva[];
   curva_fisico: PuntoCurva[];
   grupos: { apertura: Grupo[]; direccion: Grupo[]; responsable: Grupo[] };
@@ -127,6 +132,7 @@ export const sigemApi = {
     const s: Session = {
       token: data.access_token, role: data.role, user_name: data.user_name, username: data.username,
       direccion: data.direccion, cargo: data.cargo, can_meeting_mode: data.can_meeting_mode,
+      must_change_password: !!data.must_change_password,
     };
     saveSession(s);
     return s;
@@ -140,6 +146,24 @@ export const sigemApi = {
   crearUsuario: (data: Record<string, unknown>) => http.post<UsuarioAdmin>('/users', data).then((r) => r.data),
   actualizarUsuario: (id: string, data: Record<string, unknown>) => http.patch<UsuarioAdmin>(`/users/${id}`, data).then((r) => r.data),
   asignacion: () => http.get<AsignacionResp>('/sigem/asignacion').then((r) => r.data),
+  config: () => http.get<Config>('/auth/config').then((r) => r.data),
+  cambiarPassword: async (actual: string, nueva: string) => {
+    await http.post('/auth/change-password', { current_password: actual, new_password: nueva });
+    const s = getSession();
+    if (s) saveSession({ ...s, must_change_password: false });
+  },
+  importar: (archivo: File) => {
+    const fd = new FormData();
+    fd.append('archivo', archivo);
+    return http.post<{ creados: number; actualizados: number; total: number }>('/sigem/importar', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
+  descargarPlantilla: async () => {
+    const r = await http.get('/sigem/plantilla', { responseType: 'blob' });
+    const url = URL.createObjectURL(r.data);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'plantilla_sigem.xlsx'; a.click();
+    URL.revokeObjectURL(url);
+  },
   asignarResponsable: (projectId: string, userId: string) =>
     http.patch(`/sigem/proyectos/${projectId}/responsable`, { user_id: userId }).then((r) => r.data),
 };

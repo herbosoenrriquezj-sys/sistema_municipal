@@ -11,6 +11,7 @@ class Token(BaseModel):
     direccion: Optional[str] = None
     cargo: Optional[str] = None
     can_meeting_mode: bool = False
+    must_change_password: bool = False
 
 class TokenPayload(BaseModel):
     sub: Optional[str] = None

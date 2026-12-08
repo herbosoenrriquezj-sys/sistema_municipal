@@ -586,8 +586,58 @@ def seed_sigem():
         db.close()
 
 
+def seed_clean():
+    """Instalación limpia: un municipio vacío con un único administrador (debe cambiar su contraseña al ingresar)."""
+    import secrets
+    from app.core.config import settings
+    Base.metadata.create_all(bind=engine)
+    from app.core.database import ensure_columns
+    ensure_columns()
+    db = SessionLocal()
+    try:
+        if db.query(Tenant).first():
+            print("Ya existe un municipio; no se crea nada.")
+            return
+        nombre = settings.MUNICIPIO_NOMBRE.strip()
+        slug = "".join(c for c in nombre.lower().translate(str.maketrans("áéíóúñ", "aeioun")) if c.isalnum()) or "municipio"
+        tenant = Tenant(
+            code=f"MUN-{slug.upper()}", name=f"Gobierno Autónomo Municipal de {nombre}",
+            department_state=settings.MUNICIPIO_DEPARTAMENTO, country="Bolivia", slug=slug,
+            subscription_tier="enterprise",
+            settings_json={"threshold_green": 85.0, "threshold_yellow": 70.0, "gestion": settings.GESTION},
+        )
+        db.add(tenant)
+        db.flush()
+        password = settings.ADMIN_PASSWORD or secrets.token_urlsafe(9)
+        admin = User(
+            tenant_id=tenant.id, username=settings.ADMIN_USERNAME, email=f"{settings.ADMIN_USERNAME}@{slug}.gob.bo",
+            password_hash=get_password_hash(password), full_name="Administrador del Sistema", role="admin",
+            direccion="Planificación", cargo="Administrador", must_change_password=True,
+        )
+        db.add(admin)
+        db.commit()
+        print("=" * 60)
+        print(f"Municipio creado: {tenant.name} · Gestión {settings.GESTION}")
+        print(f"Administrador: usuario '{settings.ADMIN_USERNAME}' · contraseña inicial '{password}'")
+        print("Se pedirá cambiarla en el primer ingreso.")
+        print("=" * 60)
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def seed():
-    seed_sigem()
+    if settings_mode() == "clean":
+        seed_clean()
+    else:
+        seed_sigem()
+
+
+def settings_mode() -> str:
+    from app.core.config import settings
+    return (settings.SEED_MODE or "demo").strip().lower()
 
 
 if __name__ == "__main__":

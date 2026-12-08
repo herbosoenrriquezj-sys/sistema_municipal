@@ -14,6 +14,7 @@ engine = create_engine(
     database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
+    pool_recycle=300,  # Neon cierra conexiones inactivas
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

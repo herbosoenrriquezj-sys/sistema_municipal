@@ -1,11 +1,12 @@
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, require_roles, scope_projects, ROLES_REUNION
 from app.models.project import Project
 from app.models.user import User
-from app.services import sigem_metrics as m
+from app.services import sigem_metrics as m, sigem_import
 
 router = APIRouter(prefix="/sigem", tags=["SIGEM · Tablero, alertas y asignación"])
 
@@ -47,6 +48,23 @@ def dashboard(
         and (not responsable or f["responsable_cargo"] == responsable)
     ]
     res = m.resumen(filtradas)
+
+    # Comparativo con el corte anterior (mismo filtro) y contador de alertas del alcance completo
+    anterior = None
+    idx = [x["value"] for x in m.PERIODOS].index(corte)
+    if idx > 0:
+        prev = m.PERIODOS[idx - 1]["value"]
+        _, filas_prev = _cargar(db, user, prev)
+        ids = {f["id"] for f in filtradas}
+        rp = m.resumen([f for f in filas_prev if f["id"] in ids])
+        anterior = {
+            "corte": prev, "corte_label": m.periodo_label(prev),
+            "fin_ejecutado_pct_vigente": rp["fin"]["ejecutado_pct_vigente"],
+            "fisico_ejecutadas": rp["fisico"]["ejecutadas"],
+        }
+    lista_alertas = m.alertas(filas, corte)
+    n_criticas = sum(1 for a in lista_alertas if any(x["nivel"] == "critico" for x in a["motivos"]))
+
     cur = m.curvas(db, [f["id"] for f in filtradas], corte, res["vigente"], res["fisico"]["programadas_gestion"])
     return {
         "corte": corte,
@@ -60,6 +78,8 @@ def dashboard(
         "filtro": {"apertura": apertura, "direccion": direccion, "responsable": responsable},
         "umbrales": {"ruta": m.UMBRAL_RUTA, "riesgo": m.UMBRAL_RIESGO},
         "resumen": res,
+        "anterior": anterior,
+        "alertas_resumen": {"total": len(lista_alertas), "criticas": n_criticas},
         "curva_fin": cur["fin"],
         "curva_fisico": cur["fisico"],
         "grupos": {
@@ -135,3 +155,24 @@ def asignar_responsable(
     p.direccion = u.direccion
     db.commit()
     return {"id": p.id, "responsable_id": u.id, "responsable_cargo": p.responsable_cargo, "direccion": p.direccion}
+
+
+@router.get("/plantilla")
+def descargar_plantilla(_: User = Depends(require_roles(["admin"]))):
+    return Response(
+        sigem_import.plantilla_xlsx(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="plantilla_sigem.xlsx"'},
+    )
+
+
+@router.post("/importar")
+async def importar_excel(archivo: UploadFile = File(...), db: Session = Depends(get_db),
+                         admin: User = Depends(require_roles(["admin"]))):
+    contenido = await archivo.read()
+    if len(contenido) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El archivo supera 10 MB.")
+    res = sigem_import.importar(db, admin.tenant_id, contenido)
+    if not res["ok"]:
+        raise HTTPException(status_code=422, detail=res)
+    return res
