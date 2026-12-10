@@ -140,7 +140,7 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
         </div>
       )}
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <div className="mt-5 grid gap-4 xl:grid-cols-2">
         <TarjetaAvance
           titulo="Avance financiero" pct={r.fin.ejecutado_pct_vigente} estado={r.fin.estado}
           centro={fmtPct(r.fin.ejecutado_pct_vigente)} centroLabel="del vigente"

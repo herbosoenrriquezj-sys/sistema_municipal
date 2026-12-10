@@ -29,7 +29,7 @@ const ROL_LABEL: Record<string, string> = {
 };
 
 const iniciales = (n: string) =>
-  n.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase();
+  n.replace(/\(.*?\)/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase();
 
 export const SigemNavbar: React.FC<Props> = ({
   session, etiqueta, vista, onVista, periodos, corte, onCorte, modoReunion, onModoReunion, onSalir,
@@ -90,9 +90,9 @@ export const SigemNavbar: React.FC<Props> = ({
 
   return (
     <header className="no-print bg-[#111111] text-white sticky top-0 z-40 shadow-md">
-      <div className="px-4 sm:px-6 flex items-center gap-3 md:gap-5 min-h-[3.75rem]">
+      <div className="px-4 sm:px-6 flex flex-wrap items-center gap-x-3 md:gap-x-5 min-h-[3.75rem]">
         {/* Izquierda: marca + navegación */}
-        <div className="flex items-center whitespace-nowrap">
+        <div className="flex items-center whitespace-nowrap py-2.5">
           <img src={logo} alt="" aria-hidden="true" className="h-9 w-9 mr-2.5" />
           <div className="leading-tight">
             <span className="block font-extrabold text-xl tracking-tight">SIGEM</span>
@@ -100,7 +100,8 @@ export const SigemNavbar: React.FC<Props> = ({
           </div>
         </div>
 
-        <nav className="hidden md:flex items-stretch self-stretch ml-3 lg:ml-5" aria-label="Principal">
+        {/* En pantallas que no son muy anchas las pestañas van en su propia fila, para que todo entre */}
+        <nav className="hidden md:flex items-stretch order-last w-full overflow-x-auto border-t border-white/10 min-[1600px]:order-none min-[1600px]:w-auto min-[1600px]:self-stretch min-[1600px]:border-t-0 min-[1600px]:ml-5" aria-label="Principal">
           {tab('tablero', 'Tablero')}
           {['admin', 'secretario', 'director'].includes(session.role) && tab('asignacion', 'Asignación')}
           {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}

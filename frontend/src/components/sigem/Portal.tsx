@@ -81,7 +81,7 @@ export const Portal: React.FC = () => {
             <p className="font-extrabold text-lg">Portal de transparencia</p>
             <p className="text-sm text-white/70">{d?.municipio}</p>
           </div>
-          <a href="/" className="ml-auto text-sm font-semibold text-white/80 hover:text-white whitespace-nowrap">Ingreso de funcionarios</a>
+          <a href="/" className="ml-auto text-sm font-semibold text-white/80 hover:text-white whitespace-nowrap"><span className="hidden sm:inline">Ingreso de funcionarios</span><span className="sm:hidden">Ingresar</span></a>
         </div>
       </header>
 
@@ -106,7 +106,7 @@ export const Portal: React.FC = () => {
                 ['Del presupuesto usado', fmtPct(d.resumen.ejecutado_pct)],
                 ['Proyectos y actividades', fmtNum(d.resumen.proyectos)],
               ].map(([t, v]) => (
-                <div key={t} className={tarjeta}><p className="text-sm text-[#6B6964]">{t}</p><p className="text-xl sm:text-2xl font-extrabold">{v}</p></div>
+                <div key={t} className={tarjeta}><p className="text-sm text-[#6B6964]">{t}</p><p className="text-base min-[420px]:text-xl sm:text-2xl font-extrabold whitespace-nowrap">{v}</p></div>
               ))}
             </div>
 
