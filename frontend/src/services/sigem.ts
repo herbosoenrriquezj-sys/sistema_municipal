@@ -116,6 +116,38 @@ export interface ActividadEdit {
   codigo: string | null; nombre: string;
   tareas: { codigo: string | null; nombre: string; mes_inicio: number; mes_fin: number; ponderacion: number }[];
 }
+export interface IndicadorDatos {
+  nombre: string; unidad: string; linea_base: number; meta: number; tipo: 'manual' | 'proyectos';
+  actual: number | null; fuente: string; proyecto_ids: string[];
+}
+export interface Indicador {
+  id: string; codigo: string; nombre: string; unidad: string; linea_base: number; meta: number; tipo: 'manual' | 'proyectos';
+  actual: number | null; avance: number | null; estado: Estado; fuente: string | null; proyectos: { id: string; nombre: string }[];
+}
+export interface Objetivo { id: string; codigo: string; descripcion: string; area_id: string; area: string; indicadores: Indicador[] }
+export interface ObjetivosResp {
+  puede_editar: boolean; areas: { id: string; nombre: string }[];
+  proyectos: { id: string; nombre: string; area_id: string; indicador_id: string | null }[]; objetivos: Objetivo[];
+}
+export interface RegistroBitacora { id: string; usuario: string; rol: string; accion: string; detalle: string; creado: string }
+export interface AjustesMunicipio {
+  nombre: string; institucion: string; direccion: string; telefono: string; correo: string;
+  firma_elaborado: string; firma_aprobado: string; avisos: boolean;
+}
+export interface AjustesResp {
+  datos: AjustesMunicipio; correo_configurado: boolean;
+  usuarios: { id: string; nombre: string; usuario: string | null; rol: Rol; correo: string }[];
+}
+export interface PortalResp {
+  activo: boolean; vista_previa: boolean; municipio: string; gestion: number; corte?: string;
+  contacto: { direccion: string; telefono: string; correo: string };
+  resumen?: { proyectos: number; vigente: number; ejecutado: number; ejecutado_pct: number | null; avance_fisico: number | null };
+  areas?: { nombre: string; proyectos: number; vigente: number }[];
+  proyectos?: { id: string; nombre: string; area: string; vigente: number; ejecutado: number; ejecutado_pct: number | null; avance_fisico: number | null; estado: Estado }[];
+  objetivos?: { descripcion: string; indicadores: { nombre: string; unidad: string; meta: number; actual: number | null; avance: number | null; estado: Estado }[] }[];
+}
+export interface Consulta { id: string; nombre: string; contacto: string; comunidad: string; mensaje: string; proyecto: string | null; respuesta: string | null; creado: string }
+export interface ConsultasResp { portal_activo: boolean; consultas: Consulta[] }
 export interface Respaldo {
   id: string; tarea_codigo: string; mes: number; nombre: string; tipo: string;
   latitud: number | null; longitud: number | null; subido_por: string; creado: string;
@@ -143,7 +175,22 @@ const saveSession = (s: Session) => localStorage.setItem(SESSION_KEY, JSON.strin
 export const clearSession = () => localStorage.removeItem(SESSION_KEY);
 
 const http = axios.create({ baseURL: API_BASE, headers: { 'Content-Type': 'application/json' } });
+// Avisa a la barra de carga cuántas respuestas se están esperando
+let pendientes = 0;
+const oyentes = new Set<(activo: boolean) => void>();
+const contar = (n: number) => { pendientes += n; oyentes.forEach((f) => f(pendientes > 0)); };
+export const onActividad = (f: (activo: boolean) => void) => {
+  oyentes.add(f);
+  f(pendientes > 0);
+  return () => { oyentes.delete(f); };
+};
+http.interceptors.response.use(
+  (r) => { contar(-1); return r; },
+  (err) => { contar(-1); return Promise.reject(err); },
+);
+
 http.interceptors.request.use((cfg) => {
+  contar(1);
   const s = getSession();
   if (s) cfg.headers.Authorization = `Bearer ${s.token}`;
   return cfg;
@@ -200,6 +247,32 @@ export const sigemApi = {
     fd.append('archivo', archivo);
     return http.post<{ creados: number; actualizados: number; total: number }>('/sigem/importar', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
   },
+  informe: async (formato: 'pdf' | 'xlsx' | 'pptx', corte: string, filtro: Record<string, string>) => {
+    const r = await http.get<Blob>(`/sigem/reportes/${formato}`, { params: { corte, ...filtro }, responseType: 'blob' });
+    const url = URL.createObjectURL(r.data);
+    const a = document.createElement('a');
+    a.href = url; a.download = `SIGEM_informe_${corte}.${formato}`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  },
+  objetivos: () => http.get<ObjetivosResp>('/sigem/objetivos').then((r) => r.data),
+  guardarObjetivo: (id: string | null, area_id: string, descripcion: string) =>
+    id ? http.put(`/sigem/objetivos/${id}`, { area_id, descripcion }) : http.post('/sigem/objetivos', { area_id, descripcion }),
+  eliminarObjetivo: (id: string) => http.delete(`/sigem/objetivos/${id}`),
+  guardarIndicador: (objetivoId: string, id: string | null, datos: IndicadorDatos) =>
+    id ? http.put(`/sigem/indicadores/${id}`, datos) : http.post(`/sigem/objetivos/${objetivoId}/indicadores`, datos),
+  eliminarIndicador: (id: string) => http.delete(`/sigem/indicadores/${id}`),
+  portal: () => http.get<PortalResp>('/transparency/portal').then((r) => r.data),
+  publicarPortal: (activo: boolean) => http.put('/transparency/estado', { activo }),
+  enviarConsulta: (datos: { nombre: string; contacto: string; comunidad: string; mensaje: string; proyecto_id: string | null; sitio_web: string }) =>
+    http.post('/transparency/consultas', datos),
+  consultas: () => http.get<ConsultasResp>('/transparency/consultas').then((r) => r.data),
+  responderConsulta: (id: string, respuesta: string) => http.post(`/transparency/consultas/${id}/respuesta`, { respuesta }),
+  bitacora: (buscar: string, saltar: number) =>
+    http.get<{ total: number; registros: RegistroBitacora[] }>('/sigem/bitacora', { params: { buscar: buscar || undefined, saltar } }).then((r) => r.data),
+  ajustes: () => http.get<AjustesResp>('/sigem/ajustes').then((r) => r.data),
+  guardarAjustes: (datos: AjustesMunicipio) => http.put('/sigem/ajustes', datos),
+  guardarCorreo: (userId: string, correo: string) => http.put(`/sigem/ajustes/correos/${userId}`, { correo }),
+  probarCorreo: (correo: string) => http.post('/sigem/ajustes/correo-prueba', { correo }),
   descargarPlantilla: async () => {
     const r = await http.get('/sigem/plantilla', { responseType: 'blob' });
     const url = URL.createObjectURL(r.data);

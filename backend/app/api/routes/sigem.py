@@ -11,7 +11,9 @@ from app.models.sigem_respaldo import SigemRespaldo
 from app.models.sigem_revision import SigemRevision
 from app.models.sigem_reprogramacion import SigemReprogramacion
 from app.models.user import User
-from app.services import sigem_metrics as m, sigem_import
+from app.models.tenant import Tenant
+from app.services import sigem_metrics as m, sigem_import, sigem_reportes, sigem_municipio, sigem_avisos
+from app.services.sigem_bitacora import registrar
 
 router = APIRouter(prefix="/sigem", tags=["SIGEM · Tablero, alertas y asignación"])
 
@@ -111,6 +113,36 @@ def alertas(
         "umbrales": {"ruta": m.UMBRAL_RUTA, "riesgo": m.UMBRAL_RIESGO},
         "total": len(lista), "alertas": lista,
     }
+
+
+# ----------------------------- Informes descargables -----------------------------
+
+@router.get("/reportes/{formato}")
+def descargar_informe(
+    formato: Literal["pdf", "xlsx", "pptx"],
+    corte: Optional[str] = None,
+    apertura: Optional[str] = None,
+    direccion: Optional[str] = None,
+    responsable: Optional[str] = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Informe con lo mismo que el usuario ve en su tablero (mismo alcance, corte y filtro)."""
+    corte = m.normalizar_corte(corte)
+    _, filas = _cargar(db, user, corte)
+    filas = [
+        f for f in filas
+        if (not apertura or f["apertura_programatica"] == apertura)
+        and (not direccion or f["direccion"] == direccion)
+        and (not responsable or f["responsable_cargo"] == responsable)
+    ]
+    alcance = apertura or direccion or responsable or _alcance_label(user)
+    generar, tipo = sigem_reportes.FORMATOS[formato]
+    municipio = sigem_municipio.leer(db.get(Tenant, user.tenant_id))
+    return Response(
+        generar(sigem_reportes.preparar(filas, corte, alcance, municipio)), media_type=tipo,
+        headers={"Content-Disposition": f'attachment; filename="SIGEM_informe_{corte}.{formato}"'},
+    )
 
 
 # ----------------------------- Detalle de proyecto -----------------------------
@@ -265,6 +297,7 @@ def registrar_avance(
         _aplicar_avance(db, p, t, data.mes, porcentaje)
         for r in mismo_mes:
             db.delete(r)
+        registrar(db, user, "Registró avance", f"{p.name} · tarea «{t.nombre}» · mes {data.mes}: {porcentaje:g} %")
         db.commit()
         return {"estado": "aprobado"}
 
@@ -281,7 +314,11 @@ def registrar_avance(
         porcentaje=porcentaje, porcentaje_anterior=t.ejecutado[data.mes - 1],
         registrado_por_id=user.id, registrado_por=user.full_name,
     ))
+    detalle = f"{p.name} · tarea «{t.nombre}» · mes {data.mes}: {porcentaje:g} %"
+    registrar(db, user, "Envió avance para aprobar", detalle)
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, sigem_avisos.aprobadores(db, p), "SIGEM: hay un avance por aprobar",
+                        f"{user.full_name} envió un avance.\n{detalle}")
     return {"estado": "pendiente"}
 
 
@@ -329,7 +366,13 @@ def revisar_avance(
     r.observacion = observacion or None
     r.revisado_por = user.full_name
     r.revisado = datetime.now(timezone.utc)
+    detalle = f"{p.name} · tarea {r.tarea_codigo} · mes {r.mes}: {r.porcentaje:g} % (enviado por {r.registrado_por})"
+    if observacion:
+        detalle += f". Observación: {observacion}"
+    registrar(db, user, "Aprobó un avance" if data.aprobar else "Rechazó un avance", detalle)
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, [db.get(User, r.registrado_por_id)], f"SIGEM: su avance fue {r.estado}",
+                        f"{user.full_name} revisó su avance: {r.estado}.\n{detalle}")
     return {"estado": r.estado}
 
 
@@ -420,7 +463,11 @@ def pedir_reprogramacion(
         desde=data.desde, hasta=data.hasta, mes_fin_anterior=t.mes_fin,
         solicitado_por_id=user.id, solicitado_por=user.full_name,
     ))
+    detalle = f"{p.name} · tarea «{t.nombre}» · nuevos meses {data.desde} a {data.hasta}. Causa: {data.causa}"
+    registrar(db, user, "Pidió reprogramar", detalle)
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, sigem_avisos.aprobadores(db, p), "SIGEM: hay una reprogramación por aprobar",
+                        f"{user.full_name} pidió reprogramar una tarea.\n{detalle}")
     return {"estado": "pendiente"}
 
 
@@ -464,7 +511,13 @@ def revisar_reprogramacion(
     r.observacion = observacion or None
     r.revisado_por = user.full_name
     r.revisado = datetime.now(timezone.utc)
+    detalle = f"{p.name} · tarea {r.tarea_codigo} · meses {r.desde} a {r.hasta} (pedido por {r.solicitado_por})"
+    if observacion:
+        detalle += f". Observación: {observacion}"
+    registrar(db, user, "Aprobó una reprogramación" if data.aprobar else "Rechazó una reprogramación", detalle)
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, [db.get(User, r.solicitado_por_id)], "SIGEM: respuesta a su pedido de reprogramación",
+                        f"{user.full_name} revisó su pedido de reprogramación: {r.estado}.\n{detalle}")
     return {"estado": r.estado}
 
 
@@ -527,6 +580,7 @@ async def subir_respaldo(
         latitud=latitud, longitud=longitud, subido_por_id=user.id, subido_por=user.full_name, contenido=contenido,
     )
     db.add(r)
+    registrar(db, user, "Adjuntó un respaldo", f"{p.name} · «{r.nombre}»")
     db.commit()
     return {"id": r.id}
 
@@ -542,6 +596,7 @@ def eliminar_respaldo(respaldo_id: str, db: Session = Depends(get_db), user: Use
     r, p = _respaldo_visible(db, user, respaldo_id)
     if not _puede_registrar(user, p):
         raise HTTPException(status_code=403, detail="Solo el responsable del proyecto puede eliminar respaldos.")
+    registrar(db, user, "Eliminó un respaldo", f"{p.name} · «{r.nombre}»")
     db.delete(r)
     db.commit()
     return Response(status_code=204)
@@ -616,7 +671,9 @@ def asignar_direccion(
     p.direccion = data.direccion
     p.responsible_id = destino.id
     p.responsable_cargo = destino.cargo or destino.full_name
+    registrar(db, user, "Asignó una dirección", f"{p.name} → {p.direccion} ({p.responsable_cargo})")
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, [destino], "SIGEM: le asignaron un proyecto", f"Ahora es responsable de: {p.name}")
     return {"id": p.id, "direccion": p.direccion, "responsable_id": destino.id, "responsable_cargo": p.responsable_cargo}
 
 
@@ -634,7 +691,9 @@ def asignar_responsable(
     p.responsible_id = u.id
     p.responsable_cargo = u.cargo or u.full_name
     p.direccion = u.direccion
+    registrar(db, user, "Asignó un responsable", f"{p.name} → {p.responsable_cargo} ({u.full_name})")
     db.commit()
+    sigem_avisos.avisar(db, p.tenant_id, [u], "SIGEM: le asignaron un proyecto", f"Ahora es responsable de: {p.name}")
     return {"id": p.id, "responsable_id": u.id, "responsable_cargo": p.responsable_cargo, "direccion": p.direccion}
 
 
@@ -656,4 +715,6 @@ async def importar_excel(archivo: UploadFile = File(...), db: Session = Depends(
     res = sigem_import.importar(db, admin.tenant_id, contenido)
     if not res["ok"]:
         raise HTTPException(status_code=422, detail=res)
+    registrar(db, admin, "Importó un Excel", f"«{archivo.filename}»: {res.get('creados', 0)} nuevos, {res.get('actualizados', 0)} actualizados")
+    db.commit()
     return res

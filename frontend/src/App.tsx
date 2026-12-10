@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Cargando } from './components/sigem/Carga';
 import { LoginView } from './components/sigem/LoginView';
 import { SigemNavbar, Vista } from './components/sigem/SigemNavbar';
 import { Dimension, FiltroTarjeta, Tablero } from './components/sigem/Tablero';
@@ -8,6 +9,10 @@ import { AsignacionView } from './components/sigem/AsignacionView';
 import { AsignacionPOA } from './components/sigem/AsignacionPOA';
 import { ProyectoDetalle } from './components/sigem/ProyectoDetalle';
 import { AprobacionesView } from './components/sigem/Revisiones';
+import { ObjetivosView } from './components/sigem/Objetivos';
+import { TransparenciaView } from './components/sigem/Transparencia';
+import { BitacoraView } from './components/sigem/Bitacora';
+import { AjustesView } from './components/sigem/Ajustes';
 import {
   AlertasResp, Config, Dashboard, Periodo, Session, clearSession, errorMessage, getSession, sigemApi,
 } from './services/sigem';
@@ -33,9 +38,10 @@ export const App: React.FC = () => {
   const alternarOscuro = () => setOscuro((o) => { localStorage.setItem('sigem_oscuro', o ? '0' : '1'); return !o; });
   const [config, setConfig] = useState<Config>({ municipio: '', titulo: 'GAM', nombre_completo: '', gestion: new Date().getFullYear() });
 
-  useEffect(() => {
+  const cargarConfig = useCallback(() => {
     sigemApi.config().then((c) => { setConfig(c); document.title = `SIGEM · ${c.titulo} · Gestión ${c.gestion}`; }).catch(() => undefined);
   }, []);
+  useEffect(cargarConfig, [cargarConfig]);
 
   const salir = useCallback(() => {
     clearSession();
@@ -141,6 +147,10 @@ export const App: React.FC = () => {
         {!proyectoId && vista === 'aprobaciones' && ['admin', 'director'].includes(session.role) && (
           <AprobacionesView onProyecto={setProyectoId} onTotal={setPorAprobar} />
         )}
+        {!proyectoId && vista === 'objetivos' && <ObjetivosView gestion={config.gestion} onProyecto={setProyectoId} />}
+        {!proyectoId && vista === 'transparencia' && session.role === 'admin' && <TransparenciaView />}
+        {!proyectoId && vista === 'bitacora' && session.role === 'admin' && <BitacoraView />}
+        {!proyectoId && vista === 'ajustes' && session.role === 'admin' && <AjustesView onGuardado={cargarConfig} />}
         {!proyectoId && vista === 'asignacion' && session.role === 'admin' && <AsignacionView />}
         {!proyectoId && vista === 'asignacion' && ['secretario', 'director'].includes(session.role) && (
           <div className="max-w-[81rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
@@ -151,7 +161,7 @@ export const App: React.FC = () => {
             <AsignacionPOA />
           </div>
         )}
-        {loading && !data && !alertas && (vista === 'tablero' || vista === 'alertas') && <p className="p-8 text-[#6B6964]">Cargando…</p>}
+        {loading && !data && !alertas && (vista === 'tablero' || vista === 'alertas') && <Cargando />}
       </main>
     </div>
   );

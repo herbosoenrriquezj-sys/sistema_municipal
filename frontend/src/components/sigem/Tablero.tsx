@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Dashboard, ESTADO_COLOR, ESTADO_LABEL, Estado, Grupo, fmtBs, fmtNum, fmtPct,
+  Dashboard, ESTADO_COLOR, ESTADO_LABEL, Estado, Grupo, fmtBs, fmtNum, fmtPct, sigemApi,
 } from '../../services/sigem';
 import { CountUp, CurvaS, EstadoTag, Punto, Ring } from './ui';
 
@@ -82,12 +82,7 @@ const Delta: React.FC<{ valor: number | null; unidad: string; ref_: string }> = 
   );
 };
 
-const descargar = (nombre: string, contenido: string, tipo: string) => {
-  const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
-  const a = document.createElement('a');
-  a.href = url; a.download = nombre; a.click();
-  URL.revokeObjectURL(url);
-};
+const INFORMES = [['pdf', 'Informe PDF'], ['xlsx', 'Excel'], ['pptx', 'Presentación']] as const;
 
 export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, modoReunion, onProyecto }) => {
   const { resumen: r } = data;
@@ -104,13 +99,18 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
 
   const tab = TABS.find((t) => t.id === dim)!;
 
-  const exportarExcel = () => {
-    const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const cab = ['Código SIGEP', 'Proyecto o actividad', 'Apertura programática', 'Dirección', 'Responsable', 'Vigente (Bs)', 'Ejecutado (Bs)', '% financiero', 'Estado', 'Tareas ejecutadas', 'Tareas programadas a la fecha'];
-    const filasCsv = filas.map((p) => [p.codigo_sigep, p.nombre, p.apertura_programatica, p.direccion, p.responsable_cargo,
-      p.presupuesto_vigente, p.presupuesto_ejecutado, p.fin_indice, ESTADO_LABEL[p.estado_fin], p.tareas_ejecutadas, p.tareas_programadas_fecha]);
-    const csv = '\uFEFFsep=;\n' + [cab, ...filasCsv].map((f) => f.map(esc).join(';')).join('\n');
-    descargar(`SIGEM_proyectos_${data.corte}.csv`, csv, 'text/csv;charset=utf-8');
+  const [generando, setGenerando] = useState<string | null>(null);
+  const [errorInforme, setErrorInforme] = useState('');
+  const descargarInforme = async (formato: (typeof INFORMES)[number][0]) => {
+    setGenerando(formato);
+    setErrorInforme('');
+    try {
+      await sigemApi.informe(formato, data.corte, filtro ? { [filtro.dim]: filtro.clave } : {});
+    } catch {
+      setErrorInforme('No se pudo generar el informe. Intente de nuevo.');
+    } finally {
+      setGenerando(null);
+    }
   };
 
   return (
@@ -120,8 +120,13 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
         {fmtNum(r.fisico.ejecutadas)} de {fmtNum(r.fisico.programadas_fecha)} tareas realizadas
       </h1>
       <div className="no-print sm:float-right sm:ml-3 mt-2 sm:mt-1 flex flex-wrap gap-2">
-        <button onClick={() => window.print()} className="rounded-md border border-[#CFCCC6] bg-white hover:border-[#111] px-3 py-1.5 text-sm font-semibold">Exportar PDF</button>
-        <button onClick={exportarExcel} className="rounded-md border border-[#CFCCC6] bg-white hover:border-[#111] px-3 py-1.5 text-sm font-semibold">Exportar Excel</button>
+        {INFORMES.map(([formato, nombre]) => (
+          <button key={formato} onClick={() => descargarInforme(formato)} disabled={!!generando}
+            className="rounded-md border border-[#CFCCC6] bg-white hover:border-[#111] px-3 py-1.5 text-sm font-semibold disabled:opacity-60">
+            {generando === formato ? 'Generando…' : nombre}
+          </button>
+        ))}
+        {errorInforme && <p role="alert" className="w-full text-sm font-semibold text-[#B3261E]">{errorInforme}</p>}
       </div>
       <p className="mt-1 text-sm sm:text-base text-[#6B6964]">
         Corte al {data.corte_label} · {r.n_proyectos} proyectos y actividades · vigente {fmtBs(r.vigente)}

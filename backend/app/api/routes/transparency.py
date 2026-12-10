@@ -1,187 +1,173 @@
-from typing import List, Optional
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+"""Portal de transparencia (Ley 341): datos públicos del POA y buzón de consultas vecinales.
+
+El portal está apagado hasta que el administrador lo publica. Los datos personales de quienes
+escriben solo los ve el administrador.
+"""
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user
-from app.models.tenant import Tenant
-from app.models.project import Project
+
+from app.api.deps import get_db, get_current_user, require_roles, oauth2_scheme
+from app.api.routes.sigem_objetivos import _indicador_json
+from app.core.config import settings
 from app.models.citizen import CitizenInquiry
+from app.models.project import Project
+from app.models.strategic import StrategicObjective
+from app.models.tenant import Tenant
 from app.models.user import User
-from app.models.tracking import ProgressEvidence, ActivityProgressReport
-from app.services.calculation import calculate_project_progress
-from pydantic import BaseModel
+from app.services import sigem_metrics as m, sigem_municipio, sigem_avisos
+from app.services.sigem_bitacora import registrar
 
 router = APIRouter(prefix="/transparency", tags=["Transparencia y Control Social (Ley 341)"])
+solo_admin = require_roles(["admin"])
+MAX_CONSULTAS_POR_HORA = 30  # freno básico contra envíos masivos
 
-class CitizenInquiryCreate(BaseModel):
-    district: str
-    citizen_name: str
-    citizen_contact: str
-    organization: Optional[str] = None
-    category: str = "consulta"
-    message: str
-    project_id: Optional[str] = None
 
-class CitizenInquiryResponse(BaseModel):
-    id: str
-    district: str
-    citizen_name: str
-    citizen_contact: str
-    organization: Optional[str] = None
-    category: str
-    message: str
-    status: str
-    official_response: Optional[str] = None
-    created_at: datetime
-    responded_at: Optional[datetime] = None
+def _municipio(db: Session) -> Tenant:
+    t = db.query(Tenant).order_by(Tenant.created_at).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Municipio no configurado.")
+    return t
 
-class CitizenRespondRequest(BaseModel):
-    response: str
 
-@router.get("/public-projects")
-def get_public_projects(
-    district: Optional[str] = None,
-    search: Optional[str] = None,
-    db: Session = Depends(get_db)
-):
-    """
-    Portal de Transparencia Pública para Ciudadanos y Juntas Vecinales (Ley 341 de Control Social).
-    Permite fiscalizar proyectos sin necesidad de credenciales.
-    """
-    tenant = db.query(Tenant).filter(Tenant.code == "MUN-SUCRE-01").first() or db.query(Tenant).first()
-    if not tenant:
-        return []
+def _es_admin(db: Session, token: Optional[str]) -> bool:
+    if not token:
+        return False
+    try:
+        return get_current_user(token, db).role == "admin"
+    except HTTPException:
+        return False
 
-    query = db.query(Project).filter(Project.tenant_id == tenant.id)
-    if district and district != "Todos":
-        query = query.filter(Project.location_name.contains(district))
-    if search:
-        query = query.filter(
-            (Project.name.ilike(f"%{search}%")) |
-            (Project.code.ilike(f"%{search}%")) |
-            (Project.location_name.ilike(f"%{search}%"))
-        )
 
-    projects = query.order_by(Project.created_at.desc()).all()
-    results = []
+@router.get("/portal")
+def portal(db: Session = Depends(get_db), token: Optional[str] = Depends(oauth2_scheme)):
+    t = _municipio(db)
+    activo = bool(t.portal_activo)
+    datos = sigem_municipio.leer(t)
+    base = {"activo": activo, "vista_previa": False, "municipio": t.name, "gestion": settings.GESTION,
+            "contacto": {c: datos[c] for c in ("direccion", "telefono", "correo")}}
+    if not activo:
+        if not _es_admin(db, token):
+            return base
+        base["vista_previa"] = True
 
-    for p in projects:
-        prog = calculate_project_progress(p.id, db)
-        
-        # Buscar fotos de evidencia recientes de la obra
-        evidences = db.query(ProgressEvidence).join(
-            ActivityProgressReport, ProgressEvidence.report_id == ActivityProgressReport.id
-        ).filter(
-            ProgressEvidence.tenant_id == tenant.id
-        ).order_by(ProgressEvidence.captured_at.desc()).limit(3).all()
+    corte = m.normalizar_corte(None)
+    proyectos = db.query(Project).filter(Project.tenant_id == t.id).order_by(Project.name).all()
+    filas = m.filas_proyectos(db, proyectos, corte)
+    res = m.resumen(filas)
+    por_indicador: dict = {}
+    for p in proyectos:
+        if p.indicator_id:
+            por_indicador.setdefault(p.indicator_id, []).append(p)
+    objetivos = db.query(StrategicObjective).filter(StrategicObjective.tenant_id == t.id).order_by(StrategicObjective.code).all()
 
-        photo_urls = [
-            ev.file_url for ev in evidences 
-            if ev.file_url and ev.file_url.startswith("http")
-        ]
-        if not photo_urls:
-            photo_urls = ["https://images.unsplash.com/photo-1541888946425-d0fbb186156f?w=800"]
+    def publico(i):
+        j = _indicador_json(i, por_indicador.get(i.id, []))
+        return {k: j[k] for k in ("nombre", "unidad", "meta", "actual", "avance", "estado")}
 
-        results.append({
-            "id": p.id,
-            "code": p.code,
-            "name": p.name,
-            "description": p.description,
-            "location_name": p.location_name,
-            "latitude": float(p.latitude) if p.latitude else -19.0380,
-            "longitude": float(p.longitude) if p.longitude else -65.2580,
-            "budget_allocated": float(p.budget_allocated),
-            "funding_source": p.funding_source,
-            "start_date": str(p.start_date_planned),
-            "end_date": str(p.end_date_planned),
-            "status": p.status,
-            "real_progress_pct": prog.get("real_progress_pct", 0.0),
-            "planned_progress_pct": prog.get("planned_progress_pct", 0.0),
-            "compliance_index": prog.get("compliance_index", 1.0),
-            "traffic_light": prog.get("traffic_light", "green"),
-            "photos": photo_urls,
-            "supervisor_name": p.supervisor.full_name if p.supervisor else "Fiscalía General de Obras"
-        })
-
+    # Solo lo que es público: sin nombres de funcionarios, fotos ni observaciones internas
     return {
-        "municipality": tenant.name,
-        "department": tenant.department_state,
-        "total_projects": len(results),
-        "projects": results
+        **base,
+        "corte": m.periodo_label(corte),
+        "resumen": {
+            "proyectos": res["n_proyectos"], "vigente": res["vigente"], "ejecutado": res["fin"]["ejecutado"],
+            "ejecutado_pct": res["fin"]["ejecutado_pct_vigente"], "avance_fisico": res["fisico"]["indice"],
+        },
+        "areas": [
+            {"nombre": g["titulo"], "proyectos": g["n"], "vigente": g["vigente"]}
+            for g in sorted(m.grupos(filas, "apertura_programatica", "Apertura"), key=lambda g: -g["vigente"])
+        ],
+        "proyectos": [
+            {"id": f["id"], "nombre": f["nombre"], "area": f["apertura_programatica"] or "Sin área",
+             "vigente": f["presupuesto_vigente"], "ejecutado": f["presupuesto_ejecutado"],
+             "ejecutado_pct": m.indice(f["presupuesto_ejecutado"], f["presupuesto_vigente"]),
+             "avance_fisico": f["fis_indice"], "estado": f["estado"]}
+            for f in sorted(filas, key=lambda f: -f["presupuesto_vigente"])
+        ],
+        "objetivos": [
+            {"descripcion": o.description, "indicadores": [publico(i) for i in sorted(o.indicators, key=lambda x: x.code)]}
+            for o in objetivos
+        ],
     }
 
-@router.get("/inquiries", response_model=List[CitizenInquiryResponse])
-def list_citizen_inquiries(
-    district: Optional[str] = None,
-    db: Session = Depends(get_db)
-):
-    """
-    Listado del buzón público de Control Social y consultas vecinales.
-    """
-    tenant = db.query(Tenant).filter(Tenant.code == "MUN-SUCRE-01").first() or db.query(Tenant).first()
-    if not tenant:
-        return []
 
-    query = db.query(CitizenInquiry).filter(CitizenInquiry.tenant_id == tenant.id)
-    if district and district != "Todos":
-        query = query.filter(CitizenInquiry.district == district)
+class Publicacion(BaseModel):
+    activo: bool
 
-    return query.order_by(CitizenInquiry.created_at.desc()).all()
 
-@router.post("/inquiries", status_code=status.HTTP_201_CREATED)
-def submit_citizen_inquiry(
-    inquiry_in: CitizenInquiryCreate,
-    db: Session = Depends(get_db)
-):
-    """
-    Envío de reporte o solicitud de control social por un vecino o junta vecinal.
-    """
-    tenant = db.query(Tenant).filter(Tenant.code == "MUN-SUCRE-01").first() or db.query(Tenant).first()
-    if not tenant:
-        raise HTTPException(status_code=400, detail="Tenant no disponible")
-
-    new_inquiry = CitizenInquiry(
-        tenant_id=tenant.id,
-        project_id=inquiry_in.project_id,
-        district=inquiry_in.district,
-        citizen_name=inquiry_in.citizen_name,
-        citizen_contact=inquiry_in.citizen_contact,
-        organization=inquiry_in.organization,
-        category=inquiry_in.category,
-        message=inquiry_in.message,
-        status="pending"
-    )
-    db.add(new_inquiry)
+@router.put("/estado")
+def publicar(data: Publicacion, db: Session = Depends(get_db), admin: User = Depends(solo_admin)):
+    t = db.get(Tenant, admin.tenant_id)
+    t.portal_activo = data.activo
+    registrar(db, admin, "Publicó el portal" if data.activo else "Ocultó el portal")
     db.commit()
-    db.refresh(new_inquiry)
-    return {
-        "success": True,
-        "id": new_inquiry.id,
-        "message": "Su observación ha sido registrada exitosamente en el buzón municipal de Control Social."
-    }
+    return {"activo": data.activo}
 
-@router.post("/inquiries/{inquiry_id}/respond")
-def respond_citizen_inquiry(
-    inquiry_id: str,
-    resp_in: CitizenRespondRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Respuesta oficial del Supervisor o Director al reporte vecinal.
-    """
-    inquiry = db.query(CitizenInquiry).filter(CitizenInquiry.id == inquiry_id).first()
-    if not inquiry:
-        raise HTTPException(status_code=404, detail="Consulta no encontrada")
 
-    inquiry.official_response = resp_in.response
-    inquiry.status = "responded"
-    inquiry.responded_by_id = current_user.id
-    inquiry.responded_at = datetime.now(timezone.utc)
+class ConsultaIn(BaseModel):
+    nombre: str = Field(min_length=3, max_length=150)
+    contacto: str = Field(min_length=5, max_length=100)
+    comunidad: str = Field(min_length=2, max_length=50)
+    mensaje: str = Field(min_length=10, max_length=1000)
+    proyecto_id: Optional[str] = None
+    sitio_web: str = ""  # campo trampa: las personas no lo ven, los robots lo llenan
 
+
+@router.post("/consultas", status_code=201)
+def enviar_consulta(data: ConsultaIn, db: Session = Depends(get_db)):
+    t = _municipio(db)
+    if not t.portal_activo:
+        raise HTTPException(status_code=403, detail="El portal todavía no está publicado.")
+    if data.sitio_web:
+        return {"ok": True}
+    hace_una_hora = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
+    if db.query(CitizenInquiry).filter(CitizenInquiry.tenant_id == t.id,
+                                       CitizenInquiry.created_at >= hace_una_hora).count() >= MAX_CONSULTAS_POR_HORA:
+        raise HTTPException(status_code=429, detail="Se recibieron muchas consultas. Intente de nuevo en una hora.")
+    proyecto_id = None
+    if data.proyecto_id:
+        p = db.query(Project.id).filter(Project.id == data.proyecto_id, Project.tenant_id == t.id).first()
+        proyecto_id = p[0] if p else None
+    db.add(CitizenInquiry(
+        tenant_id=t.id, project_id=proyecto_id, district=data.comunidad.strip(), citizen_name=data.nombre.strip(),
+        citizen_contact=data.contacto.strip(), message=data.mensaje.strip(),
+    ))
     db.commit()
+    # El correo no lleva datos del vecino: se ven solo dentro del sistema
+    sigem_avisos.avisar(db, t.id, sigem_avisos.administradores(db, t.id), "SIGEM: nueva consulta de un vecino",
+                        "Llegó una consulta al portal de transparencia. Ingrese a la pestaña Transparencia para verla.")
+    return {"ok": True}
+
+
+@router.get("/consultas")
+def listar_consultas(db: Session = Depends(get_db), admin: User = Depends(solo_admin)):
+    t = db.get(Tenant, admin.tenant_id)
+    lista = db.query(CitizenInquiry).filter(CitizenInquiry.tenant_id == t.id).order_by(CitizenInquiry.created_at.desc()).limit(200).all()
     return {
-        "success": True,
-        "message": "Respuesta oficial registrada y publicada para la junta vecinal."
+        "portal_activo": bool(t.portal_activo),
+        "consultas": [
+            {"id": c.id, "nombre": c.citizen_name, "contacto": c.citizen_contact, "comunidad": c.district,
+             "mensaje": c.message, "proyecto": c.project.name if c.project else None,
+             "respuesta": c.official_response, "creado": c.created_at.isoformat() + "Z"}
+            for c in lista
+        ],
     }
 
+
+class Respuesta(BaseModel):
+    respuesta: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/consultas/{consulta_id}/respuesta")
+def responder_consulta(consulta_id: str, data: Respuesta, db: Session = Depends(get_db), admin: User = Depends(solo_admin)):
+    c = db.query(CitizenInquiry).filter(CitizenInquiry.id == consulta_id, CitizenInquiry.tenant_id == admin.tenant_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Consulta no encontrada.")
+    c.official_response, c.status = data.respuesta.strip(), "responded"
+    c.responded_by_id, c.responded_at = admin.id, datetime.now(timezone.utc)
+    registrar(db, admin, "Atendió una consulta vecinal", f"Comunidad {c.district}")
+    db.commit()
+    return {"ok": True}

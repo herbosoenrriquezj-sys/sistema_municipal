@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import logo from '../../Images/sigem-logo.svg';
 import { Periodo, Session } from '../../services/sigem';
 
-export type Vista = 'tablero' | 'asignacion' | 'alertas' | 'aprobaciones';
+export type Vista = 'tablero' | 'asignacion' | 'alertas' | 'aprobaciones' | 'objetivos' | 'transparencia' | 'bitacora' | 'ajustes';
 
 interface Props {
   session: Session;
@@ -105,6 +105,8 @@ export const SigemNavbar: React.FC<Props> = ({
           {['admin', 'secretario', 'director'].includes(session.role) && tab('asignacion', 'Asignación')}
           {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
           {tab('alertas', 'Alertas', alertasCriticas)}
+          {tab('objetivos', 'Objetivos')}
+          {session.role === 'admin' && tab('transparencia', 'Transparencia')}
         </nav>
 
         {/* Centro: corte */}
@@ -142,6 +144,10 @@ export const SigemNavbar: React.FC<Props> = ({
                   {session.direccion && <p className="text-sm text-[#6B6964]">{session.direccion}</p>}
                   <p className="mt-1 text-xs text-[#6B6964]">@{session.username} · {ROL_LABEL[session.role] ?? session.role}</p>
                 </div>
+                {session.role === 'admin' && ([['ajustes', 'Ajustes del municipio'], ['bitacora', 'Bitácora']] as const).map(([id, texto]) => (
+                  <button key={id} role="menuitem" onClick={() => { setPerfil(false); setMenu(false); onVista(id); }}
+                    className="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-[#F5F3EF] border-b border-[#EEECE7]">{texto}</button>
+                ))}
                 <button role="menuitem" onClick={() => { setPerfil(false); onCambiarPassword(); }}
                   className="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-[#F5F3EF]">Cambiar contraseña</button>
                 <button role="menuitem" onClick={() => { setPerfil(false); onSalir(); }}
@@ -167,6 +173,8 @@ export const SigemNavbar: React.FC<Props> = ({
             {['admin', 'secretario', 'director'].includes(session.role) && tab('asignacion', 'Asignación')}
             {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
           {tab('alertas', 'Alertas', alertasCriticas)}
+          {tab('objetivos', 'Objetivos')}
+          {session.role === 'admin' && tab('transparencia', 'Transparencia')}
           </nav>
           {(vista === 'tablero' || vista === 'alertas') && <div className="flex justify-center">{selectorCorte}</div>}
           {botonReunion}

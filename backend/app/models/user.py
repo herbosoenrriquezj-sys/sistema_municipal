@@ -19,6 +19,7 @@ class User(Base):
     cargo = Column(String(150), nullable=True)  # Cargo / nombre de responsable (ej. Resp. Contabilidad)
     is_active = Column(Boolean, default=True)
     must_change_password = Column(Boolean, default=False)  # obliga a cambiar la contraseña en el próximo ingreso
+    correo_avisos = Column(String(150), nullable=True)  # correo real para avisos; lo pone el administrador
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (

@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
@@ -90,9 +91,10 @@ if settings.CORS_ALLOW_ALL:
     cors_kwargs["allow_origin_regex"] = r"https?://.*"
 
 app.add_middleware(CORSMiddleware, **cors_kwargs)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Incluir Rutas de la API
-from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem, sigem_programacion
+from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem, sigem_programacion, sigem_objetivos, sigem_ajustes
 
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(strategic.router, prefix=settings.API_V1_STR)
@@ -103,6 +105,8 @@ app.include_router(transparency.router, prefix=settings.API_V1_STR)
 app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(sigem.router, prefix=settings.API_V1_STR)
 app.include_router(sigem_programacion.router, prefix=settings.API_V1_STR)
+app.include_router(sigem_objetivos.router, prefix=settings.API_V1_STR)
+app.include_router(sigem_ajustes.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", include_in_schema=False)

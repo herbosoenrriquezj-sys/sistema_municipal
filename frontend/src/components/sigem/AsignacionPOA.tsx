@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Cargando } from './Carga';
 import { AsignacionResp, errorMessage, fmtNum, sigemApi } from '../../services/sigem';
 
 const select = 'w-full max-w-[19rem] rounded-md border border-[#CFCCC6] bg-white px-2.5 py-1.5 disabled:opacity-70';
@@ -35,7 +36,7 @@ export const AsignacionPOA: React.FC = () => {
     await cargar();
   };
 
-  if (!data) return <p className="mt-4 text-[#6B6964]">{error || 'Cargando…'}</p>;
+  if (!data) return error ? <p className="mt-4 text-[#6B6964]">{error}</p> : <Cargando />;
 
   return (
     <section className="mt-4">

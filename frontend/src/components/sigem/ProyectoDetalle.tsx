@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Cargando } from './Carga';
 import { BotonGuardar } from './BotonGuardar';
 import { ListaRespaldos, obtenerUbicacion, reducirFoto } from './Respaldos';
 import { ListaRevisiones } from './Revisiones';
@@ -211,7 +212,7 @@ export const ProyectoDetalle: React.FC<{ id: string; corte: string | null; onVol
     <div className="max-w-[94rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       <button onClick={onVolver} className="no-print rounded-md border border-[#CFCCC6] bg-white px-3 py-1.5 text-sm font-semibold">‹ Volver</button>
       {error && <p role="alert" className="mt-3 font-medium text-[#B3261E]">{error}</p>}
-      {!d && !error && <p className="mt-4 text-[#6B6964]">Cargando…</p>}
+      {!d && !error && <Cargando />}
       {d && (
         <>
           <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold leading-tight">{d.proyecto.nombre}</h1>

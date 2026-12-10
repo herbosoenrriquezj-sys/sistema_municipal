@@ -1,7 +1,7 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, require_roles
 from app.models.user import User
 from app.models.strategic import StrategicArea, StrategicObjective, Indicator
 from app.schemas.strategic import (
@@ -28,7 +28,7 @@ def list_strategic_areas(
 def create_strategic_area(
     area_in: StrategicAreaCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_roles(["admin"]))
 ):
     """
     Crea una nueva área estratégica (ej. Infraestructura, Desarrollo Humano).
@@ -127,7 +127,7 @@ def get_strategic_indicators_tree(
 def create_objective(
     obj_in: StrategicObjectiveCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_roles(["admin"]))
 ):
     new_obj = StrategicObjective(
         tenant_id=current_user.tenant_id,
@@ -142,7 +142,7 @@ def create_objective(
 def create_indicator(
     ind_in: IndicatorCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_roles(["admin"]))
 ):
     new_ind = Indicator(
         tenant_id=current_user.tenant_id,

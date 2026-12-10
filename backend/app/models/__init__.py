@@ -30,3 +30,4 @@ from app.models.sigem_respaldo import SigemRespaldo  # noqa: F401
 from app.models.sigem_revision import SigemRevision  # noqa: F401
 from app.models.sigem_reprogramacion import SigemReprogramacion  # noqa: F401
 from app.models.sigem_linea_base import SigemLineaBase  # noqa: F401
+from app.models.sigem_bitacora import SigemBitacora  # noqa: F401

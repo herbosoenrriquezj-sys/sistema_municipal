@@ -429,3 +429,9 @@ html.sigem-reunion { font-size: 125%; }
   .btn-nube:not(:disabled):hover span { opacity: 0; transition: 0.5s linear; }
 }
 .btn-nube:not(:disabled):active { transform: scale(0.95); }
+
+/* Carga */
+.barra-carga { position: fixed; inset: 0 0 auto 0; height: 4px; z-index: 100; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #F5B82E, #D9261C, transparent) no-repeat;
+  background-size: 45% 100%; animation: barraCarga 1.1s linear infinite; }
+@keyframes barraCarga { from { background-position: -80% 0; } to { background-position: 180% 0; } }

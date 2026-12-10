@@ -1,11 +1,13 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, require_roles, ROLES_SIGEM
 from app.core.security import get_password_hash
 from app.models.project import Project
 from app.models.user import User
+from app.services.sigem_bitacora import registrar
 
 router = APIRouter(prefix="/users", tags=["Usuarios y asignación (admin)"])
 
@@ -69,7 +71,15 @@ def _validar_rol(role: str) -> None:
 @router.get("", response_model=List[UserOut])
 def listar_usuarios(db: Session = Depends(get_db), admin: User = Depends(require_roles(["admin"]))):
     users = db.query(User).filter(User.tenant_id == admin.tenant_id).order_by(User.full_name).all()
-    return [_out(db, u) for u in users]
+    # Una sola consulta para contar los proyectos de todos (antes era una por usuario)
+    conteo = dict(db.query(Project.responsible_id, func.count(Project.id))
+                  .filter(Project.tenant_id == admin.tenant_id).group_by(Project.responsible_id).all())
+    salida = []
+    for u in users:
+        out = UserOut.model_validate(u)
+        out.n_proyectos = conteo.get(u.id, 0)
+        salida.append(out)
+    return salida
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -92,6 +102,7 @@ def crear_usuario(data: UserCreate, db: Session = Depends(get_db), admin: User =
         role=data.role, direccion=data.direccion, cargo=data.cargo, must_change_password=True,
     )
     db.add(user)
+    registrar(db, admin, "Creó un usuario", f"{user.full_name} (@{username}) · {user.role}")
     db.commit()
     db.refresh(user)
     return _out(db, user)
@@ -105,6 +116,7 @@ def actualizar_usuario(user_id: str, data: UserUpdate, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
     if user.id == admin.id and (data.is_active is False or (data.role and data.role != "admin")):
         raise HTTPException(status_code=400, detail="No puede desactivarse ni cambiar su propio rol de administrador.")
+    antes = {c: getattr(user, c) for c in ("full_name", "role", "direccion", "cargo", "is_active")}
     if data.role is not None:
         _validar_rol(data.role)
         user.role = data.role
@@ -121,6 +133,12 @@ def actualizar_usuario(user_id: str, data: UserUpdate, db: Session = Depends(get
         for p in db.query(Project).filter(Project.responsible_id == user.id).all():
             p.responsable_cargo = user.cargo
             p.direccion = user.direccion
+    nombres = {"full_name": "nombre", "role": "rol", "direccion": "dirección", "cargo": "cargo", "is_active": "activo"}
+    cambios = [f"{nombres[c]}: {v} → {getattr(user, c)}" for c, v in antes.items() if getattr(user, c) != v]
+    if data.password:
+        cambios.append("contraseña nueva")
+    if cambios:
+        registrar(db, admin, "Modificó un usuario", f"{user.full_name}: " + "; ".join(cambios))
     db.commit()
     db.refresh(user)
     return _out(db, user)

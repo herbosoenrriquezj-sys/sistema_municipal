@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     ADMIN_USERNAME: str = "planificacion"
     ADMIN_PASSWORD: str = ""                 # vacío = se genera una y se imprime en el log
 
+    # --- Avisos por correo (opcional). Sin SMTP_HOST no se envía nada ---
+    SMTP_HOST: str = ""                      # ej. smtp.gmail.com
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""                  # en Gmail: "contraseña de aplicación"
+    SMTP_FROM: str = ""                      # vacío = SMTP_USER
+    APP_URL: str = ""                        # dirección del sistema, para incluirla en los correos
+
     BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

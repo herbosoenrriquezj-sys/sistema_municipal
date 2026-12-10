@@ -16,6 +16,7 @@ class Tenant(Base):
     subscription_tier = Column(String(30), nullable=False, default="professional")
     settings_json = Column(JSON, default=dict)
     is_active = Column(Boolean, default=True)
+    portal_activo = Column(Boolean, nullable=True)  # el portal público lo publica el administrador
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships

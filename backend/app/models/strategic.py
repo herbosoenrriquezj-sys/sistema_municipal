@@ -58,6 +58,7 @@ class Indicator(Base):
     unit_of_measure = Column(String(50), nullable=False)
     baseline_value = Column(Numeric(12, 2), nullable=False, default=0.0)
     target_value = Column(Numeric(12, 2), nullable=False)
+    current_value = Column(Numeric(12, 2), nullable=True)  # solo indicadores que se escriben a mano
     frequency = Column(String(20), nullable=False, default="monthly")  # monthly, quarterly, semi_annual, annual
     calculation_type = Column(String(30), nullable=False, default="automatic_projects")  # automatic_projects, manual_evidence
     verification_source = Column(String(255))

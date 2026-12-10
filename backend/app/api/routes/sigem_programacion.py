@@ -17,6 +17,7 @@ from app.models.sigem_respaldo import SigemRespaldo
 from app.models.sigem_revision import SigemRevision
 from app.models.sigem_tarea import SigemTarea
 from app.models.user import User
+from app.services.sigem_bitacora import registrar
 
 router = APIRouter(prefix="/sigem", tags=["SIGEM · Programación de proyectos"])
 
@@ -137,6 +138,7 @@ def guardar_programacion(
     _recontar_programadas(db, p)
     db.flush()
     _recontar_tareas(db, p)
+    registrar(db, user, "Cambió la programación", f"{p.name} · {len(nuevas)} tareas")
     db.commit()
     return {"tareas": len(nuevas)}
 
@@ -155,6 +157,7 @@ def aprobar_linea_base(project_id: str, db: Session = Depends(get_db), user: Use
         tenant_id=p.tenant_id, project_id=p.id, aprobado_por=user.full_name,
         tareas={t.codigo: list(t.programado) for t in tareas},
     ))
+    registrar(db, user, "Aprobó la línea base", p.name)
     db.commit()
     return {"ok": True}
 
@@ -165,5 +168,6 @@ def reabrir_programacion(project_id: str, db: Session = Depends(get_db), user: U
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Solo el administrador puede reabrir una programación aprobada.")
     db.query(SigemLineaBase).filter(SigemLineaBase.project_id == p.id).delete()
+    registrar(db, user, "Reabrió la programación", p.name)
     db.commit()
     return Response(status_code=204)

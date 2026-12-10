@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Cargando } from './Carga';
 import { BotonesRevision } from './BotonesRevision';
 import { TarjetaReprogramacion } from './Reprogramaciones';
 import { Reprogramacion, Revision, errorMessage, sigemApi } from '../../services/sigem';
@@ -75,7 +76,7 @@ export const AprobacionesView: React.FC<{ onProyecto: (id: string) => void; onTo
       <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">Por aprobar</h1>
       <p className="mt-1 text-sm sm:text-base text-[#6B6964]">Los avances y las reprogramaciones cuentan en el tablero recién cuando usted los aprueba.</p>
       {error && <p role="alert" className="mt-3 font-medium text-[#B3261E]">{error}</p>}
-      {!lista && !error && <p className="mt-4 text-[#6B6964]">Cargando…</p>}
+      {!lista && !error && <Cargando />}
       {lista && (
         <>
         <h2 className="mt-5 text-lg font-bold">Avances ({lista.length})</h2>

@@ -7,6 +7,8 @@ from pydantic import BaseModel
 from app.core.config import settings
 from app.core.security import verify_password, create_access_token, get_password_hash
 from app.models.user import User
+from app.services import sigem_municipio
+from app.services.sigem_bitacora import registrar
 from app.schemas.auth import Token, UserResponse, LoginRequest
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
@@ -79,11 +81,11 @@ def config_publica(db: Session = Depends(get_db)):
     """Identidad pública del municipio para login, barra superior y título."""
     from app.models.tenant import Tenant
     t = db.query(Tenant).order_by(Tenant.created_at).first()
-    nombre = settings.MUNICIPIO_NOMBRE
+    datos = sigem_municipio.leer(t)
     return {
-        "municipio": nombre,
-        "titulo": f"GAM de {nombre}",
-        "nombre_completo": t.name if t else f"Gobierno Autónomo Municipal de {nombre}",
+        "municipio": datos["nombre"],
+        "titulo": f"GAM de {datos['nombre']}",
+        "nombre_completo": datos["institucion"],
         "gestion": settings.GESTION,
     }
 
@@ -98,6 +100,7 @@ def cambiar_password(data: CambioPassword, db: Session = Depends(get_db), user: 
         raise HTTPException(status_code=422, detail="La nueva contraseña debe ser distinta de la actual.")
     user.password_hash = get_password_hash(data.new_password)
     user.must_change_password = False
+    registrar(db, user, "Cambió su contraseña")
     db.commit()
     return {"ok": True}
 

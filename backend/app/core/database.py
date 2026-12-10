@@ -1,4 +1,6 @@
-from sqlalchemy import create_engine, inspect, text
+import time
+
+from sqlalchemy import create_engine, event, exc, inspect, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from app.core.config import settings
 
@@ -13,9 +15,28 @@ if database_url.startswith("sqlite"):
 engine = create_engine(
     database_url,
     connect_args=connect_args,
-    pool_pre_ping=True,
     pool_recycle=300,  # Neon cierra conexiones inactivas
 )
+
+
+@event.listens_for(engine, "checkin")
+def _anotar_uso(_conexion, registro):
+    registro.info["usada"] = time.monotonic()
+
+
+@event.listens_for(engine, "checkout")
+def _revisar_conexion(conexion, registro, _proxy):
+    """Comprueba la conexión solo si estuvo quieta más de un minuto. Hacerlo siempre cuesta un viaje extra por pedido."""
+    if time.monotonic() - registro.info.get("usada", time.monotonic()) < 60:
+        return
+    try:
+        cursor = conexion.cursor()
+        cursor.execute("SELECT 1")
+        cursor.close()
+        conexion.rollback()
+    except Exception:
+        raise exc.DisconnectionError()  # SQLAlchemy abre una conexión nueva
+
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

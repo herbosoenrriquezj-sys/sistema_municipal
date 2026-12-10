@@ -205,7 +205,10 @@ export const LoginView: React.FC<{ onLogin: (s: Session) => void; titulo: string
         </section>
       </div>
 
-      <footer className="relative z-10 pb-4 text-center text-xs text-white/50">{titulo} · Gestión {gestion}</footer>
+      <footer className="relative z-10 pb-4 text-center text-xs text-white/50">
+        <a href="/transparencia" className="block mb-1 text-sm font-semibold text-white/80 hover:text-white underline">¿Es vecino? Vea el portal de transparencia</a>
+        {titulo} · Gestión {gestion}
+      </footer>
     </div>
   );
 };
