@@ -5,6 +5,9 @@ import { Dimension, FiltroTarjeta, Tablero } from './components/sigem/Tablero';
 import { AlertasView } from './components/sigem/AlertasView';
 import { CambioPassword } from './components/sigem/CambioPassword';
 import { AsignacionView } from './components/sigem/AsignacionView';
+import { AsignacionPOA } from './components/sigem/AsignacionPOA';
+import { ProyectoDetalle } from './components/sigem/ProyectoDetalle';
+import { AprobacionesView } from './components/sigem/Revisiones';
 import {
   AlertasResp, Config, Dashboard, Periodo, Session, clearSession, errorMessage, getSession, sigemApi,
 } from './services/sigem';
@@ -22,7 +25,9 @@ export const App: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const reqId = useRef(0);
+  const [proyectoId, setProyectoId] = useState<string | null>(null);
   const [criticas, setCriticas] = useState(0);
+  const [porAprobar, setPorAprobar] = useState(0);
   const [cambiandoPw, setCambiandoPw] = useState(false);
   const [oscuro, setOscuro] = useState(() => localStorage.getItem('sigem_oscuro') === '1');
   const alternarOscuro = () => setOscuro((o) => { localStorage.setItem('sigem_oscuro', o ? '0' : '1'); return !o; });
@@ -35,7 +40,9 @@ export const App: React.FC = () => {
   const salir = useCallback(() => {
     clearSession();
     setCriticas(0);
+    setPorAprobar(0);
     setCambiandoPw(false);
+    setProyectoId(null);
     setSession(null);
     setData(null);
     setAlertas(null);
@@ -52,7 +59,7 @@ export const App: React.FC = () => {
 
   // Carga de datos según vista, corte y filtro de tarjeta
   useEffect(() => {
-    if (!session || vista === 'asignacion') return;
+    if (!session || (vista !== 'tablero' && vista !== 'alertas')) return;
     const id = ++reqId.current;
     setLoading(true);
     const filtroApi = filtro ? { [filtro.dim]: filtro.clave } : {};
@@ -71,6 +78,14 @@ export const App: React.FC = () => {
       sigemApi.periodos().then(setPeriodos).catch(() => undefined);
     }
   }, [session, periodos.length]);
+
+  // Contador de pendientes por aprobar (se actualiza al cambiar de pantalla)
+  useEffect(() => {
+    if (session && ['admin', 'director'].includes(session.role)) {
+      Promise.all([sigemApi.revisiones(), sigemApi.reprogramaciones()])
+        .then(([a, b]) => setPorAprobar(a.length + b.length)).catch(() => undefined);
+    }
+  }, [session, vista, proyectoId]);
 
   // Modo reunión: pantalla completa + textos más grandes + solo anillos, curvas y tarjetas
   const toggleReunion = async () => {
@@ -102,11 +117,11 @@ export const App: React.FC = () => {
     <div className={`min-h-screen bg-[#F5F3EF] text-[#111] ${oscuro ? 'sigem-dark' : ''}`}>
       <SigemNavbar
         session={session} etiqueta={etiqueta} vista={vista}
-        onVista={(v) => { setVista(v); if (v !== 'tablero') setModoReunion(false); }}
+        onVista={(v) => { setVista(v); setProyectoId(null); if (v !== 'tablero') setModoReunion(false); }}
         periodos={periodos} corte={corte ?? data?.corte ?? null}
         onCorte={setCorte} modoReunion={modoReunion} onModoReunion={toggleReunion} onSalir={salir}
         titulo={config.titulo} gestion={config.gestion}
-        alertasCriticas={criticas} oscuro={oscuro} onOscuro={alternarOscuro} onCambiarPassword={() => setCambiandoPw(true)}
+        alertasCriticas={criticas} porAprobar={porAprobar} oscuro={oscuro} onOscuro={alternarOscuro} onCambiarPassword={() => setCambiandoPw(true)}
       />
       {cambiandoPw && !session.must_change_password && (
         <CambioPassword nombre={session.user_name} forzado={false} onSalir={() => setCambiandoPw(false)} onDone={() => setCambiandoPw(false)} />
@@ -116,14 +131,27 @@ export const App: React.FC = () => {
       )}
       <main aria-busy={loading}>
         {error && <p role="alert" className="max-w-[94rem] mx-auto px-4 sm:px-6 pt-5 text-[#B3261E] font-medium">{error}</p>}
-        {vista === 'tablero' && data && (
+        {proyectoId && <ProyectoDetalle id={proyectoId} corte={corte} onVolver={() => setProyectoId(null)} />}
+        {!proyectoId && vista === 'tablero' && data && (
           <div className={loading ? 'opacity-60 transition-opacity' : ''}>
-            <Tablero data={data} dim={dim} onDim={setDim} filtro={filtro} onFiltro={setFiltro} modoReunion={modoReunion} />
+            <Tablero data={data} dim={dim} onDim={setDim} filtro={filtro} onFiltro={setFiltro} modoReunion={modoReunion} onProyecto={setProyectoId} />
           </div>
         )}
-        {vista === 'alertas' && alertas && <AlertasView data={alertas} />}
-        {vista === 'asignacion' && session.role === 'admin' && <AsignacionView />}
-        {loading && !data && !alertas && vista !== 'asignacion' && <p className="p-8 text-[#6B6964]">Cargando…</p>}
+        {!proyectoId && vista === 'alertas' && alertas && <AlertasView data={alertas} onProyecto={setProyectoId} />}
+        {!proyectoId && vista === 'aprobaciones' && ['admin', 'director'].includes(session.role) && (
+          <AprobacionesView onProyecto={setProyectoId} onTotal={setPorAprobar} />
+        )}
+        {!proyectoId && vista === 'asignacion' && session.role === 'admin' && <AsignacionView />}
+        {!proyectoId && vista === 'asignacion' && ['secretario', 'director'].includes(session.role) && (
+          <div className="max-w-[81rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
+            <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">Asignación del POA {config.gestion}</h1>
+            <p className="mt-1 text-sm sm:text-base text-[#6B6964]">
+              El Secretario Municipal asigna cada apertura a una dirección; cada Director la asigna a un responsable operativo de su unidad.
+            </p>
+            <AsignacionPOA />
+          </div>
+        )}
+        {loading && !data && !alertas && (vista === 'tablero' || vista === 'alertas') && <p className="p-8 text-[#6B6964]">Cargando…</p>}
       </main>
     </div>
   );

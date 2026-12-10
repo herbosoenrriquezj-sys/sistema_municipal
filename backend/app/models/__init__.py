@@ -25,4 +25,8 @@ __all__ = [
     "ReprogrammingRequest",
     "CitizenInquiry",
 ]
-
+from app.models.sigem_tarea import SigemTarea  # noqa: F401
+from app.models.sigem_respaldo import SigemRespaldo  # noqa: F401
+from app.models.sigem_revision import SigemRevision  # noqa: F401
+from app.models.sigem_reprogramacion import SigemReprogramacion  # noqa: F401
+from app.models.sigem_linea_base import SigemLineaBase  # noqa: F401

@@ -399,3 +399,33 @@ html.sigem-reunion { font-size: 125%; }
 @media (min-width: 1920px) { html.sigem-reunion { font-size: 140%; } }
 @media (min-width: 2560px) { html.sigem-reunion { font-size: 187%; } }
 @media (min-width: 3440px) { html.sigem-reunion { font-size: 250%; } }
+
+/* Botón "Guardar" con nube. From Uiverse.io by Peary74 - https://uiverse.io/Peary74/kind-cougar-54
+   MIT License, Copyright (c) Peary74 (Peary) */
+.btn-nube {
+  font-family: inherit;
+  font-size: 20px;
+  background: #212121;
+  color: white;
+  fill: rgb(155, 153, 153);
+  padding: 0.7em 1em;
+  padding-left: 0.9em;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  border: none;
+  border-radius: 15px;
+  font-weight: 1000;
+}
+.btn-nube span { display: block; margin-left: 0.3em; transition: all 0.3s ease-in-out; }
+.btn-nube svg { display: block; transform-origin: center center; transition: transform 0.3s ease-in-out; }
+.btn-nube:disabled { opacity: 0.5; cursor: wait; }
+/* La animación solo con mouse: en el celular el texto no debe quedarse oculto */
+@media (hover: hover) {
+  .btn-nube:not(:disabled):hover { background: #000; }
+  .btn-nube:not(:disabled):hover .btn-nube-wrapper { transform: scale(1.25); transition: 0.5s linear; }
+  /* 1.8em centra la nube sobre la palabra "Guardar" (el original usaba 1.2em para "Save") */
+  .btn-nube:not(:disabled):hover svg { transform: translateX(1.8em) scale(1.1); fill: #fff; }
+  .btn-nube:not(:disabled):hover span { opacity: 0; transition: 0.5s linear; }
+}
+.btn-nube:not(:disabled):active { transform: scale(0.95); }

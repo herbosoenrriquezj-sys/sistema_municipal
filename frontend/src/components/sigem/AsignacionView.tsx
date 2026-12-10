@@ -1,3 +1,4 @@
+import { AsignacionPOA } from './AsignacionPOA';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsignacionResp, Rol, UsuarioAdmin, errorMessage, fmtNum, sigemApi } from '../../services/sigem';
 
@@ -143,17 +144,13 @@ const ImportarExcel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 export const AsignacionView: React.FC = () => {
   const [seccion, setSeccion] = useState<'usuarios' | 'responsables' | 'importar'>('usuarios');
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
-  const [asig, setAsig] = useState<AsignacionResp | null>(null);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [dialogo, setDialogo] = useState<Form | null>(null);
-  const [busca, setBusca] = useState('');
 
   const cargar = useCallback(async () => {
     try {
-      const [u, a] = await Promise.all([sigemApi.usuarios(), sigemApi.asignacion()]);
-      setUsuarios(u);
-      setAsig(a);
+      setUsuarios(await sigemApi.usuarios());
       setError('');
     } catch (e) {
       setError(errorMessage(e, 'No se pudo cargar la información.'));
@@ -161,28 +158,13 @@ export const AsignacionView: React.FC = () => {
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
-  const proyectos = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    return (asig?.proyectos ?? []).filter((p) => !q || p.nombre.toLowerCase().includes(q) || p.codigo_sigep.toLowerCase().includes(q));
-  }, [asig, busca]);
-
-  const cambiar = async (projectId: string, userId: string) => {
-    try {
-      await sigemApi.asignarResponsable(projectId, userId);
-      setAviso('Responsable actualizado.');
-      await cargar();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
   return (
     <div className="max-w-[81rem] mx-auto px-4 sm:px-6 py-5 sm:py-7">
       <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">Asignación</h1>
       <p className="mt-1 text-sm sm:text-base text-[#6B6964]">Usuarios, roles, contraseñas personales y responsables de cada proyecto.</p>
 
       <div className="mt-4 flex gap-2">
-        {([['usuarios', 'Usuarios y roles'], ['responsables', 'Responsables de proyectos'], ['importar', 'Importar desde Excel']] as const).map(([id, label]) => (
+        {([['usuarios', 'Usuarios y roles'], ['responsables', 'Asignación del POA'], ['importar', 'Importar desde Excel']] as const).map(([id, label]) => (
           <button key={id} onClick={() => { setSeccion(id); setAviso(''); }}
             className={`rounded-md px-3.5 py-2 text-sm font-semibold border ${seccion === id ? 'bg-[#111] text-white border-[#111]' : 'bg-white border-[#DAD7D1]'}`}>
             {label}
@@ -228,38 +210,7 @@ export const AsignacionView: React.FC = () => {
         </section>
       )}
 
-      {seccion === 'responsables' && asig && (
-        <section className="mt-4">
-          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o código"
-            aria-label="Buscar proyecto" className={`${campo} max-w-md`} />
-          <div className="mt-3 overflow-x-auto bg-white rounded-xl border border-[#E1DED8]">
-            <table className="w-full min-w-[820px] text-sm">
-              <thead>
-                <tr className="text-left border-b border-[#E1DED8]">
-                  {['Código', 'Proyecto o actividad', 'Vigente', 'Responsable'].map((h) => <th key={h} className="px-3 py-3 font-bold">{h}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {proyectos.map((p) => (
-                  <tr key={p.id} className="border-b border-[#EEECE7] align-top">
-                    <td className="px-3 py-2.5 text-[#55534F] whitespace-nowrap">{p.codigo_sigep}</td>
-                    <td className="px-3 py-2.5 font-medium max-w-md">{p.nombre}<div className="text-[#8A8882] font-normal">{p.apertura_programatica}</div></td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fmtNum(p.presupuesto_vigente)}</td>
-                    <td className="px-3 py-2.5">
-                      <select aria-label={`Responsable de ${p.nombre}`} value={p.responsable_id} onChange={(e) => cambiar(p.id, e.target.value)}
-                        className="rounded-md border border-[#CFCCC6] bg-white px-2 py-1.5 max-w-[16rem]">
-                        {asig.responsables.map((r) => <option key={r.id} value={r.id}>{r.cargo}</option>)}
-                      </select>
-                      <div className="text-[#8A8882] mt-0.5">{p.direccion}</div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-sm text-[#6B6964]">{proyectos.length} de {asig.proyectos.length} ítems</p>
-        </section>
-      )}
+      {seccion === 'responsables' && <AsignacionPOA />}
 
       {dialogo && <UsuarioDialog inicial={dialogo} direcciones={Array.from(new Set(usuarios.map((u) => u.direccion).filter((d): d is string => !!d)))} onClose={() => setDialogo(null)}
         onSaved={() => { setDialogo(null); setAviso('Usuario guardado.'); cargar(); }} />}

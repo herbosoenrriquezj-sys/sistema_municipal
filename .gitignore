@@ -47,3 +47,6 @@ Desktop.ini
 .env.local
 **/.env.local
 .neon
+
+# Copias de respaldo de la base de datos
+respaldos/

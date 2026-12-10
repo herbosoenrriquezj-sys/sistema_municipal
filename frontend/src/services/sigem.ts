@@ -82,7 +82,50 @@ export interface UsuarioAdmin {
   id: string; username: string | null; email: string; full_name: string; role: Rol;
   direccion: string | null; cargo: string | null; is_active: boolean; n_proyectos: number;
 }
+export interface TareaPoa {
+  codigo: string; nombre: string; grupo_codigo: string; grupo_nombre: string;
+  mes_inicio: number; mes_fin: number; ponderacion: number; programado: number[]; ejecutado: number[];
+}
+export interface DetalleProyecto {
+  proyecto: ProyectoFila; corte: string; corte_label: string; mes_corte: number;
+  motivos: Alerta['motivos'];
+  forma5: { mes: string; programado: number; ejecutado: number | null; prog_acumulado: number; ejec_acumulado: number | null }[];
+  tareas: TareaPoa[];
+  puede_registrar: boolean;
+  puede_aprobar: boolean;
+  revisiones: Revision[];
+  reprogramaciones: Reprogramacion[];
+  respaldos: Respaldo[];
+}
+export interface Revision {
+  id: string; project_id: string; proyecto: string; tarea_codigo: string; tarea: string; mes: number;
+  porcentaje: number; porcentaje_anterior: number; estado: 'pendiente' | 'aprobado' | 'rechazado';
+  observacion: string | null; registrado_por: string; creado: string; revisado_por: string | null; archivos: number;
+}
+export const CAUSAS_ATRASO = ['Clima', 'Presupuesto o desembolsos', 'Contratación o adquisiciones', 'Conflicto social o comunidad', 'Problema técnico', 'Otra'];
+export interface Reprogramacion {
+  id: string; project_id: string; proyecto: string; tarea_codigo: string; tarea: string;
+  causa: string; justificacion: string; medida: string; atraso: number; desde: number; hasta: number; mes_fin_anterior: number;
+  estado: 'pendiente' | 'aprobado' | 'rechazado'; observacion: string | null; solicitado_por: string; creado: string; revisado_por: string | null;
+}
+export interface Programacion {
+  linea_base: { aprobado_por: string; creado: string; tareas: Record<string, number[]> } | null;
+  puede_programar: boolean; puede_aprobar: boolean; puede_reabrir: boolean;
+}
+export interface ActividadEdit {
+  codigo: string | null; nombre: string;
+  tareas: { codigo: string | null; nombre: string; mes_inicio: number; mes_fin: number; ponderacion: number }[];
+}
+export interface Respaldo {
+  id: string; tarea_codigo: string; mes: number; nombre: string; tipo: string;
+  latitud: number | null; longitud: number | null; subido_por: string; creado: string;
+}
+export const estadoDe = (idx: number | null): Estado =>
+  idx == null ? 'sin_programacion' : idx < 70 ? 'critico' : idx < 85 ? 'riesgo' : 'ruta';
+
 export interface AsignacionResp {
+  puede_asignar_direccion: boolean;
+  direcciones: string[];
   responsables: { id: string; cargo: string; direccion: string | null; username: string | null }[];
   proyectos: { id: string; codigo_sigep: string; nombre: string; apertura_programatica: string | null; direccion: string | null; responsable_id: string; responsable_cargo: string | null; presupuesto_vigente: number }[];
 }
@@ -164,6 +207,35 @@ export const sigemApi = {
     a.href = url; a.download = 'plantilla_sigem.xlsx'; a.click();
     URL.revokeObjectURL(url);
   },
+  proyecto: (id: string, corte: string | null) =>
+    http.get<DetalleProyecto>(`/sigem/proyectos/${id}`, { params: corte ? { corte } : {} }).then((r) => r.data),
+  registrarAvance: (projectId: string, codigo: string, mes: number, porcentaje: number) =>
+    http.post<{ estado: 'pendiente' | 'aprobado' }>(`/sigem/proyectos/${projectId}/avance`, { codigo, mes, porcentaje }).then((r) => r.data),
+  revisiones: () => http.get<Revision[]>('/sigem/revisiones').then((r) => r.data),
+  programacion: (projectId: string) => http.get<Programacion>(`/sigem/proyectos/${projectId}/programacion`).then((r) => r.data),
+  guardarProgramacion: (projectId: string, actividades: ActividadEdit[]) =>
+    http.put(`/sigem/proyectos/${projectId}/programacion`, { actividades }).then((r) => r.data),
+  aprobarLineaBase: (projectId: string) => http.post(`/sigem/proyectos/${projectId}/linea-base`).then((r) => r.data),
+  reabrirProgramacion: (projectId: string) => http.delete(`/sigem/proyectos/${projectId}/linea-base`),
+  reprogramaciones: () => http.get<Reprogramacion[]>('/sigem/reprogramaciones').then((r) => r.data),
+  pedirReprogramacion: (projectId: string, data: { codigo: string; causa: string; justificacion: string; medida: string; desde: number; hasta: number }) =>
+    http.post(`/sigem/proyectos/${projectId}/reprogramaciones`, data).then((r) => r.data),
+  revisarReprogramacion: (id: string, aprobar: boolean, observacion: string) =>
+    http.post(`/sigem/reprogramaciones/${id}`, { aprobar, observacion }).then((r) => r.data),
+  revisar: (id: string, aprobar: boolean, observacion: string) =>
+    http.post(`/sigem/revisiones/${id}`, { aprobar, observacion }).then((r) => r.data),
+  subirRespaldo: (projectId: string, codigo: string, mes: number, archivo: File, ubicacion: { latitud: number; longitud: number } | null) => {
+    const fd = new FormData();
+    fd.append('archivo', archivo);
+    fd.append('codigo', codigo);
+    fd.append('mes', String(mes));
+    if (ubicacion) { fd.append('latitud', String(ubicacion.latitud)); fd.append('longitud', String(ubicacion.longitud)); }
+    return http.post(`/sigem/proyectos/${projectId}/respaldos`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  },
+  respaldo: (id: string) => http.get<Blob>(`/sigem/respaldos/${id}`, { responseType: 'blob' }).then((r) => r.data),
+  eliminarRespaldo: (id: string) => http.delete(`/sigem/respaldos/${id}`),
+  asignarDireccion: (projectId: string, direccion: string) =>
+    http.patch(`/sigem/proyectos/${projectId}/direccion`, { direccion }).then((r) => r.data),
   asignarResponsable: (projectId: string, userId: string) =>
     http.patch(`/sigem/proyectos/${projectId}/responsable`, { user_id: userId }).then((r) => r.data),
 };

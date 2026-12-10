@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import logo from '../../Images/sigem-logo.svg';
 import { Periodo, Session } from '../../services/sigem';
 
-export type Vista = 'tablero' | 'asignacion' | 'alertas';
+export type Vista = 'tablero' | 'asignacion' | 'alertas' | 'aprobaciones';
 
 interface Props {
   session: Session;
@@ -19,6 +19,7 @@ interface Props {
   titulo: string;
   gestion: number;
   alertasCriticas: number;
+  porAprobar: number;
   oscuro: boolean;
   onOscuro: () => void;
 }
@@ -32,7 +33,7 @@ const iniciales = (n: string) =>
 
 export const SigemNavbar: React.FC<Props> = ({
   session, etiqueta, vista, onVista, periodos, corte, onCorte, modoReunion, onModoReunion, onSalir,
-  onCambiarPassword, titulo, gestion, alertasCriticas, oscuro, onOscuro,
+  onCambiarPassword, titulo, gestion, alertasCriticas, porAprobar, oscuro, onOscuro,
 }) => {
   const [menu, setMenu] = useState(false);       // hamburguesa (celular)
   const [perfil, setPerfil] = useState(false);   // menú de usuario
@@ -60,7 +61,7 @@ export const SigemNavbar: React.FC<Props> = ({
       {label}
       {!!badge && (
         <span className="ml-1.5 inline-flex min-w-[1.25rem] h-5 items-center justify-center rounded-full bg-[#D9261C] px-1.5 text-[0.7rem] font-bold text-white"
-          aria-label={`${badge} alertas críticas`}>{badge}</span>
+          aria-label={`${badge} ${id === 'alertas' ? 'alertas críticas' : 'pendientes por aprobar'}`}>{badge}</span>
       )}
     </button>
   );
@@ -101,12 +102,13 @@ export const SigemNavbar: React.FC<Props> = ({
 
         <nav className="hidden md:flex items-stretch self-stretch ml-3 lg:ml-5" aria-label="Principal">
           {tab('tablero', 'Tablero')}
-          {session.role === 'admin' && tab('asignacion', 'Asignación')}
+          {['admin', 'secretario', 'director'].includes(session.role) && tab('asignacion', 'Asignación')}
+          {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
           {tab('alertas', 'Alertas', alertasCriticas)}
         </nav>
 
         {/* Centro: corte */}
-        <div className="hidden md:flex flex-1 justify-center">{vista !== 'asignacion' && selectorCorte}</div>
+        <div className="hidden md:flex flex-1 justify-center">{(vista === 'tablero' || vista === 'alertas') && selectorCorte}</div>
 
         {/* Derecha: acciones y perfil */}
         <div className="ml-auto md:ml-0 flex items-center gap-2">
@@ -162,10 +164,11 @@ export const SigemNavbar: React.FC<Props> = ({
         <div className="md:hidden animate-fadeIn border-t border-white/10 px-4 pb-4 pt-2 flex flex-col gap-3">
           <nav className="flex flex-col" aria-label="Principal móvil">
             {tab('tablero', 'Tablero')}
-            {session.role === 'admin' && tab('asignacion', 'Asignación')}
-            {tab('alertas', 'Alertas', alertasCriticas)}
+            {['admin', 'secretario', 'director'].includes(session.role) && tab('asignacion', 'Asignación')}
+            {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
+          {tab('alertas', 'Alertas', alertasCriticas)}
           </nav>
-          {vista !== 'asignacion' && <div className="flex justify-center">{selectorCorte}</div>}
+          {(vista === 'tablero' || vista === 'alertas') && <div className="flex justify-center">{selectorCorte}</div>}
           {botonReunion}
         </div>
       )}

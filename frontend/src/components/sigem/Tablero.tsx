@@ -20,6 +20,7 @@ interface Props {
   filtro: FiltroTarjeta | null;
   onFiltro: (f: FiltroTarjeta | null) => void;
   modoReunion: boolean;
+  onProyecto: (id: string) => void;
 }
 
 const Bloque: React.FC<{ titulo: string; valor: React.ReactNode; l1: string; l2?: string; derecha?: boolean; color?: string }> = ({
@@ -88,7 +89,7 @@ const descargar = (nombre: string, contenido: string, tipo: string) => {
   URL.revokeObjectURL(url);
 };
 
-export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, modoReunion }) => {
+export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, modoReunion, onProyecto }) => {
   const { resumen: r } = data;
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState<'todos' | Estado>('todos');
@@ -217,12 +218,14 @@ export const Tablero: React.FC<Props> = ({ data, dim, onDim, filtro, onFiltro, m
               </thead>
               <tbody>
                 {filas.map((p) => (
-                  <tr key={p.id} className="border-b border-[#EEECE7] align-top">
+                  <tr key={p.id} onClick={() => onProyecto(p.id)} className="border-b border-[#EEECE7] align-top cursor-pointer hover:bg-[#F5F3EF]">
                     <td className="px-3 py-3 text-[#55534F] whitespace-nowrap">
                       {p.codigo_sigep}
                       <div><span className="inline-block mt-1 rounded bg-[#ECE9E3] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#55534F]">SIGEP</span></div>
                     </td>
-                    <td className="px-3 py-3 font-medium text-[#111] max-w-xs">{p.nombre}</td>
+                    <td className="px-3 py-3 font-medium text-[#111] max-w-xs">
+                      <button className="text-left underline-offset-2 hover:underline">{p.nombre}</button>
+                    </td>
                     <td className="px-3 py-3 text-[#111]">
                       {p.responsable_cargo}
                       <div className="text-[#8A8882]">{p.direccion}</div>

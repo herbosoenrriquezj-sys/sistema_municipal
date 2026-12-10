@@ -59,6 +59,13 @@ async def lifespan(_app: FastAPI):
     ensure_columns()
     if settings.AUTO_SEED:
         ensure_seeded()
+        if (settings.SEED_MODE or "demo").strip().lower() == "demo":
+            from app.services.sigem_poa import sembrar_tareas_demo
+            db = SessionLocal()
+            try:
+                sembrar_tareas_demo(db)
+            finally:
+                db.close()
     yield
 
 
@@ -85,7 +92,7 @@ if settings.CORS_ALLOW_ALL:
 app.add_middleware(CORSMiddleware, **cors_kwargs)
 
 # Incluir Rutas de la API
-from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem
+from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem, sigem_programacion
 
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(strategic.router, prefix=settings.API_V1_STR)
@@ -95,6 +102,7 @@ app.include_router(dashboard.router, prefix=settings.API_V1_STR)
 app.include_router(transparency.router, prefix=settings.API_V1_STR)
 app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(sigem.router, prefix=settings.API_V1_STR)
+app.include_router(sigem_programacion.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", include_in_schema=False)
