@@ -17,6 +17,9 @@ import {
   AlertasResp, Config, Dashboard, Periodo, Session, clearSession, errorMessage, getSession, sigemApi,
 } from './services/sigem';
 
+// El mapa se descarga solo cuando se abre, para no hacer más lenta la primera carga
+const MapaView = React.lazy(() => import('./components/sigem/Mapa'));
+
 export const App: React.FC = () => {
   const [session, setSession] = useState<Session | null>(getSession());
   const [vista, setVista] = useState<Vista>('tablero');
@@ -148,6 +151,9 @@ export const App: React.FC = () => {
           <AprobacionesView onProyecto={setProyectoId} onTotal={setPorAprobar} />
         )}
         {!proyectoId && vista === 'objetivos' && <ObjetivosView gestion={config.gestion} onProyecto={setProyectoId} />}
+        {!proyectoId && vista === 'mapa' && (
+          <React.Suspense fallback={<Cargando texto="Cargando mapa…" />}><MapaView onProyecto={setProyectoId} /></React.Suspense>
+        )}
         {!proyectoId && vista === 'transparencia' && session.role === 'admin' && <TransparenciaView />}
         {!proyectoId && vista === 'bitacora' && session.role === 'admin' && <BitacoraView />}
         {!proyectoId && vista === 'ajustes' && session.role === 'admin' && <AjustesView onGuardado={cargarConfig} />}

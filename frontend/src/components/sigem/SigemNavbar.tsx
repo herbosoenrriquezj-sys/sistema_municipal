@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import logo from '../../Images/sigem-logo.svg';
 import { Periodo, Session } from '../../services/sigem';
 
-export type Vista = 'tablero' | 'asignacion' | 'alertas' | 'aprobaciones' | 'objetivos' | 'transparencia' | 'bitacora' | 'ajustes';
+export type Vista = 'tablero' | 'asignacion' | 'alertas' | 'aprobaciones' | 'objetivos' | 'transparencia' | 'bitacora' | 'ajustes' | 'mapa';
 
 interface Props {
   session: Session;
@@ -107,6 +107,7 @@ export const SigemNavbar: React.FC<Props> = ({
           {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
           {tab('alertas', 'Alertas', alertasCriticas)}
           {tab('objetivos', 'Objetivos')}
+          {tab('mapa', 'Mapa')}
           {session.role === 'admin' && tab('transparencia', 'Transparencia')}
         </nav>
 
@@ -175,6 +176,7 @@ export const SigemNavbar: React.FC<Props> = ({
             {['admin', 'director'].includes(session.role) && tab('aprobaciones', 'Aprobaciones', porAprobar)}
           {tab('alertas', 'Alertas', alertasCriticas)}
           {tab('objetivos', 'Objetivos')}
+          {tab('mapa', 'Mapa')}
           {session.role === 'admin' && tab('transparencia', 'Transparencia')}
           </nav>
           {(vista === 'tablero' || vista === 'alertas') && <div className="flex justify-center">{selectorCorte}</div>}

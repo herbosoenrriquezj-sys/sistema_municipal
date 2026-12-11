@@ -138,6 +138,13 @@ export interface AjustesResp {
   datos: AjustesMunicipio; correo_configurado: boolean;
   usuarios: { id: string; nombre: string; usuario: string | null; rol: Rol; correo: string }[];
 }
+export interface MapaResp {
+  limite: [number, number][][];
+  comunidades: { nombre: string; lat: number; lng: number; proyectos: { id: string; nombre: string; estado: Estado; vigente: number }[] }[];
+  fotos: { id: string; project_id: string; proyecto: string; lat: number; lng: number; subido_por: string }[];
+  total_proyectos: number; ubicados: number;
+  obras: { id: string; nombre: string; elegida: string; donde: string[] }[];
+}
 export interface PortalResp {
   activo: boolean; vista_previa: boolean; municipio: string; gestion: number; corte?: string;
   contacto: { direccion: string; telefono: string; correo: string };
@@ -273,6 +280,8 @@ export const sigemApi = {
   guardarAjustes: (datos: AjustesMunicipio) => http.put('/sigem/ajustes', datos),
   guardarCorreo: (userId: string, correo: string) => http.put(`/sigem/ajustes/correos/${userId}`, { correo }),
   probarCorreo: (correo: string) => http.post('/sigem/ajustes/correo-prueba', { correo }),
+  mapa: () => http.get<MapaResp>('/sigem/mapa').then((r) => r.data),
+  ubicarObra: (id: string, comunidad: string) => http.put(`/sigem/mapa/proyectos/${id}`, { comunidad }),
   descargarPlantilla: async () => {
     const r = await http.get('/sigem/plantilla', { responseType: 'blob' });
     const url = URL.createObjectURL(r.data);

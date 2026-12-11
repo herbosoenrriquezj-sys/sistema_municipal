@@ -38,6 +38,7 @@ class Project(Base):
     tareas_programadas = Column(Integer, nullable=True, default=0)  # total de la gestión
     tareas_ejecutadas = Column(Integer, nullable=True, default=0)  # acumulado al último corte
     periodo_corte = Column(String(20), nullable=True)  # ej. Dic 2025
+    comunidad = Column(String(150), nullable=True)  # elegida en el mapa; vacía = según el nombre; "-" = todo el municipio
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "code", name="uq_tenant_project_code"),

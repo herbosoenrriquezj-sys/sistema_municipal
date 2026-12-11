@@ -94,7 +94,7 @@ app.add_middleware(CORSMiddleware, **cors_kwargs)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Incluir Rutas de la API
-from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem, sigem_programacion, sigem_objetivos, sigem_ajustes
+from app.api.routes import auth, strategic, projects, tracking, dashboard, transparency, users, sigem, sigem_programacion, sigem_objetivos, sigem_ajustes, sigem_mapa
 
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(strategic.router, prefix=settings.API_V1_STR)
@@ -107,6 +107,7 @@ app.include_router(sigem.router, prefix=settings.API_V1_STR)
 app.include_router(sigem_programacion.router, prefix=settings.API_V1_STR)
 app.include_router(sigem_objetivos.router, prefix=settings.API_V1_STR)
 app.include_router(sigem_ajustes.router, prefix=settings.API_V1_STR)
+app.include_router(sigem_mapa.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", include_in_schema=False)
