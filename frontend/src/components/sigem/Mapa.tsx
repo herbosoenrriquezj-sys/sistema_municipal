@@ -58,7 +58,8 @@ const MapaView: React.FC<{ onProyecto: (id: string) => void }> = ({ onProyecto }
   const ir = (nombre: string) => {
     setElegida(nombre);
     const c = d?.comunidades.find((x) => x.nombre === nombre);
-    if (c) mapa.current?.setView([c.lat, c.lng], 14);
+    // Sin animación: si se abre un proyecto a mitad del acercamiento, Leaflet da error
+    if (c) mapa.current?.setView([c.lat, c.lng], 14, { animate: false });
   };
   const comunidad = d?.comunidades.find((c) => c.nombre === elegida);
   const conProyectos = d?.comunidades.filter((c) => c.proyectos.length).sort((a, b) => b.proyectos.length - a.proyectos.length) ?? [];

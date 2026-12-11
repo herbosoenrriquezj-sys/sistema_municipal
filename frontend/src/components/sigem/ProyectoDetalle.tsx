@@ -5,6 +5,7 @@ import { ListaRespaldos, obtenerUbicacion, reducirFoto } from './Respaldos';
 import { ListaRevisiones } from './Revisiones';
 import { Reprogramaciones } from './Reprogramaciones';
 import { Cronograma } from './Cronograma';
+import { SemaforoProyecto } from './SemaforoProyecto';
 import { BarraProgramacion } from './EditorProgramacion';
 import { DetalleProyecto, ESTADO_COLOR, Programacion, TareaPoa, errorMessage, estadoDe, fmtNum, fmtPct, sigemApi } from '../../services/sigem';
 
@@ -219,6 +220,8 @@ export const ProyectoDetalle: React.FC<{ id: string; corte: string | null; onVol
           <p className="mt-1 text-sm text-[#6B6964]">
             {d.proyecto.codigo_sigep} · {d.proyecto.responsable_cargo} · {d.proyecto.direccion} · Bs {fmtNum(d.proyecto.presupuesto_vigente)} vigente · corte al {d.corte_label}
           </p>
+
+          <SemaforoProyecto key={`s-${id}`} d={d} />
 
           <ul className="mt-4 space-y-2">
             {d.motivos.map((m, i) => (
